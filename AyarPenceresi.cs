@@ -94,7 +94,7 @@ class AyarPenceresi : Form
 
     readonly Ayar ayar; readonly Action birak, geri;
     readonly float olcek; readonly Font normal, baslik, kucuk;
-    readonly Anahtar muzik, dalga, fps, bildirim, hava, cift;
+    readonly Anahtar muzik, dalga, fps, bildirim, hava, cift, acilis; readonly bool acilisVar;
     readonly TextBox ara, isim; readonly ComboBox yerler, kart, sade, kara;
     readonly TusKutusu gecisTus, havaTus, korTus; readonly Label not; readonly Button araDugme;
     readonly Yer eskiYer;
@@ -145,7 +145,10 @@ class AyarPenceresi : Form
         yerler.Items.Add(new Yer { Ad = Kurulum.Dil("Konum yok", "No location"), En = "", Boy = "" });
         if (en != "" && boy != "") yerler.Items.Add(eskiYer = new Yer { Ad = a.Metin("hava_yer", en + " , " + boy), En = en, Boy = boy });
         yerler.SelectedIndex = yerler.Items.Count - 1;
-        Aciklama(Kurulum.Dil("Aradığın ad ve yaklaşık konum yalnızca Open-Meteo'ya gönderilir.", "The name you search and the approximate location are sent only to Open-Meteo."), L, y, W, 34);
+        Aciklama(Kurulum.Dil("Aradığın ad ve yaklaşık konum yalnızca Open-Meteo'ya gönderilir.", "The name you search and the approximate location are sent only to Open-Meteo."), L, y, W, 34); y += 46;
+
+        Baslik(Kurulum.Dil("BAŞLANGIÇ", "STARTUP"), L, y); y += 22;
+        acilis = Ac(Kurulum.Dil("Windows açılınca başlat", "Start with Windows"), null, L, y, W); acilis.Checked = acilisVar = Kurulum.Baslangic;
 
         // ---- sag
         y = 22;
@@ -178,7 +181,7 @@ class AyarPenceresi : Form
         var tamam = Dugme(Kurulum.Dil("Kaydet", "Save"), 720 - 28 - 98, 456, 98, true); tamam.Click += delegate { Kaydet(); };
         CancelButton = iptal;
         foreach (var t in new[] { gecisTus, havaTus, korTus }) { t.Uyar = s => not.Text = s; t.Enter += delegate { this.birak(); }; t.Leave += delegate { this.geri(); }; }
-        Shown += delegate { ActiveControl = null; Activate(); };
+        Shown += delegate { ActiveControl = null; TopMost = true; TopMost = false; Activate(); };   // baska pencerenin arkasinda kalmasin
     }
 
     protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); int bir = 1; try { DwmSetWindowAttribute(Handle, 20, ref bir, 4); } catch { } }
@@ -255,6 +258,9 @@ class AyarPenceresi : Form
         var yer = (Yer)yerler.SelectedItem; E("hava_enlem", yer.En); E("hava_boylam", yer.Boy); if (yer != eskiYer) E("hava_yer", yer.En == "" ? "" : yer.Ad);
         E("gecis_tusu", gecisTus.Deger); E("hava_tusu", havaTus.Deger); E("koruyucu_tusu", cift.Checked ? "2x" : korTus.Deger);
         E("ekran_karti", kart.SelectedIndex == 0 ? "" : kart.Text); E("sadelesme_dk", Sayi(sade)); E("kararma_dk", Sayi(kara)); E("isim", isim.Text.Trim());
+        E("baslangic", B(acilis));
+        try { if (acilis.Checked != acilisVar && !Kurulum.BaslangicAyarla(acilis.Checked, Application.ExecutablePath, Yol.Klasor.TrimEnd('\\'), false)) { not.Text = Kurulum.Dil("Başlangıç ayarı değiştirilemedi.", "Could not change the startup setting."); return; } }
+        catch (Exception e) { not.Text = Kurulum.Dil("Başlangıç ayarı değiştirilemedi: ", "Could not change the startup setting: ") + e.Message; return; }
         try { Ayar.Yaz(v); } catch (Exception e) { not.Text = Kurulum.Dil("Kaydedilemedi: ", "Could not save: ") + e.Message; return; }
         DialogResult = DialogResult.OK;
     }

@@ -32,13 +32,13 @@ You need Windows 11 and an Arctis Nova Pro Wireless base station connected by US
 1. Download **[ArctisOledDashboard.exe](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest/download/ArctisOledDashboard.exe)**.
 2. Double-click it and choose **Yes**.
 
-It installs to `DockEkrani` in your user folder, starts right away and at every sign-in. No administrator rights are needed. To update, download the new version and do the same; your settings are kept.
+It installs to `DockEkrani` in your user folder, starts right away and at every sign-in. You can turn that off in the settings or in Windows under **Settings > Apps > Startup**. No administrator rights are needed. To update, download the new version and do the same; your settings are kept.
 
 **Windows may warn you** about an unknown publisher, because the file is not signed. If you would rather not trust a downloaded file, build it yourself (below).
 
 ## Settings
 
-Double-click the tray icon next to the clock.
+Double-click the tray icon next to the clock, or type Arctis in the Start menu. Windows may hide the icon behind the **^** arrow; drag it out to keep it visible.
 
 ![Settings window](images/settings.png)
 

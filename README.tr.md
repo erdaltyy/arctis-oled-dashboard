@@ -32,13 +32,13 @@ Gerekenler: Windows 11 ve USB ile bağlı Arctis Nova Pro Wireless dock.
 1. **[ArctisOledDashboard.exe](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest/download/ArctisOledDashboard.exe)** dosyasını indir.
 2. Çift tıkla ve **Evet** de.
 
-Kullanıcı klasöründeki `DockEkrani` klasörüne kurulur, hemen açılır ve her oturum açılışında kendiliğinden başlar. Yönetici izni gerekmez. Güncellemek için yeni sürümü indirip aynısını yap, ayarların korunur.
+Kullanıcı klasöründeki `DockEkrani` klasörüne kurulur, hemen açılır ve her oturum açılışında kendiliğinden başlar. Bunu ayarlardan ya da Windows'ta **Ayarlar > Uygulamalar > Başlangıç** listesinden kapatabilirsin. Yönetici izni gerekmez. Güncellemek için yeni sürümü indirip aynısını yap, ayarların korunur.
 
 **Windows "bilinmeyen yayımcı" uyarısı gösterebilir**, çünkü dosya imzalı değil. İndirilen dosyaya güvenmek istemezsen kendin derleyebilirsin (aşağıda).
 
 ## Ayarlar
 
-Saatin yanındaki tepsi simgesine çift tıkla.
+Saatin yanındaki tepsi simgesine çift tıkla ya da Başlat menüsünde Arctis yaz. Windows simgeyi **^** okunun arkasına gizleyebilir; oradan görev çubuğuna sürüklersen hep görünür.
 
 ![Ayar penceresi](images/ayarlar.png)
 

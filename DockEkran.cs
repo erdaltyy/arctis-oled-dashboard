@@ -29,8 +29,8 @@ using Windows.UI.Notifications.Management;
 [assembly: AssemblyProduct("Arctis OLED Dashboard")]
 [assembly: AssemblyDescription("https://github.com/erdaltyy/arctis-oled-dashboard")]
 [assembly: AssemblyCopyright("MIT License")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.0")]
 
 enum Sayfa { Sistem, Logo, Muzik, Hava }
 
@@ -57,10 +57,10 @@ static class Yol
 class Ayar
 {
     readonly Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-    public static Ayar Oku()
+    public static Ayar Oku() { return Oku(Yol.Dosya("ayarlar.ini")); }
+    public static Ayar Oku(string f)
     {
         var a = new Ayar();
-        string f = Yol.Dosya("ayarlar.ini");
         if (File.Exists(f))
             foreach (string ham in File.ReadAllLines(f, Encoding.UTF8))
             {
@@ -1550,15 +1550,7 @@ class Uygulama : ApplicationContext
 
     public static Icon Simge()
     {
-        using (var b = new Bitmap(32, 32))
-        using (var g = Graphics.FromImage(b))
-        {
-            g.Clear(Color.Black);
-            g.DrawRectangle(Pens.White, 1, 6, 29, 19);
-            int[] h = { 5, 11, 7, 13, 4 };
-            for (int i = 0; i < 5; i++) g.FillRectangle(Brushes.White, 5 + i * 5, 22 - h[i], 3, h[i]);
-            return Icon.FromHandle(b.GetHicon());
-        }
+        using (var k = Assembly.GetExecutingAssembly().GetManifestResourceStream("simge.ico")) return new Icon(k, SystemInformation.SmallIconSize);
     }
 
     DateTime muzikSon = DateTime.MinValue;
@@ -1693,13 +1685,48 @@ static class Kurulum
             "<Triggers><LogonTrigger><UserId>" + sid + "</UserId></LogonTrigger></Triggers>" +
             "<Principals><Principal id=\"A\"><UserId>" + sid + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>" +
             "<Settings><MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy><DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries><StopIfGoingOnBatteries>false</StopIfGoingOnBatteries><ExecutionTimeLimit>PT0S</ExecutionTimeLimit><Priority>5</Priority></Settings>" +
-            "<Actions Context=\"A\"><Exec><Command>" + SecurityElement.Escape(exe) + "</Command><WorkingDirectory>" + SecurityElement.Escape(klasor) + "</WorkingDirectory></Exec></Actions></Task>";
+            "<Actions Context=\"A\"><Exec><Command>" + SecurityElement.Escape(exe) + "</Command><Arguments>--oturum</Arguments><WorkingDirectory>" + SecurityElement.Escape(klasor) + "</WorkingDirectory></Exec></Actions></Task>";
         try { File.WriteAllText(f, xml, Encoding.Unicode); return Calistir(Sistem32("schtasks.exe"), "/Create /F /TN \"" + GOREV + "\" /XML \"" + f + "\"") == 0; }
         catch { return false; }
         finally { try { File.Delete(f); } catch { } }
     }
 
+    // Windows acilinca baslat. Run kaydi, uygulamayi Windows'un Baslangic listesinde gosterir ama sirasi dakikalarca gelmeyebilir;
+    // gorev ise hemen baslatir. Ikisi de --oturum ile acar: once gelen calisir, digeri sessizce kapanir. Listeden kapatilirsa ikisi de baslatmaz.
+    const string ONAY = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+    static object KayitOku(string yol, string ad) { using (var k = Registry.CurrentUser.OpenSubKey(yol)) return k == null ? null : k.GetValue(ad); }
+    static void KayitSil(string yol, string ad) { using (var k = Registry.CurrentUser.OpenSubKey(yol, true)) if (k != null) k.DeleteValue(ad, false); }
+    public static bool ListedenKapali { get { try { var b = KayitOku(ONAY, BASLIK) as byte[]; return b != null && b.Length > 0 && (b[0] & 1) == 1; } catch { return false; } } }
+    public static bool Baslangic { get { try { return KayitOku(RUN, BASLIK) != null && !ListedenKapali; } catch { return false; } } }
+
+    // secimiKoru: guncellemede Windows listesinden kapatilmis baslangici yeniden acma
+    public static bool BaslangicAyarla(bool ac, string exe, string klasor, bool secimiKoru)
+    {
+        bool gorev = ac && GorevKur(exe, klasor);
+        if (!ac) Calistir(Sistem32("schtasks.exe"), "/Delete /F /TN \"" + GOREV + "\"");
+        KayitSil(RUN, GOREV);                                                   // ilk surumun kaydi
+        if (ac) using (var k = Registry.CurrentUser.CreateSubKey(RUN)) k.SetValue(BASLIK, "\"" + exe + "\" --oturum"); else KayitSil(RUN, BASLIK);
+        if (!secimiKoru) KayitSil(ONAY, BASLIK);
+        Yol.Log("Windows acilinca baslat: " + (!ac ? "kapali" : ListedenKapali ? "Windows listesinden kapatilmis" : gorev ? "acik" : "acik, gorev kurulamadi"));
+        return Baslangic == ac;
+    }
+
     static string EskiKisayol { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Startup), "Dock Ekrani.lnk"); } }
+
+    // Baslat menusu: uygulama acikken tiklaninca ayarlar acilir
+    static string BaslatKisayol { get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), BASLIK + ".lnk"); } }
+    static void BaslatEkle(string exe, string klasor)
+    {
+        try
+        {
+            Type t = Type.GetTypeFromProgID("WScript.Shell");
+            object k = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, Activator.CreateInstance(t), new object[] { BaslatKisayol });
+            Action<string, string> Y = (ad, d) => k.GetType().InvokeMember(ad, BindingFlags.SetProperty, null, k, new object[] { d });
+            Y("TargetPath", exe); Y("WorkingDirectory", klasor); Y("Description", BASLIK);
+            k.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, k, null);
+        }
+        catch (Exception e) { Yol.Log("Baslat menusu: " + e.Message); }
+    }
 
     public static int Kur(bool sessiz, string hedef)
     {
@@ -1720,10 +1747,9 @@ static class Kurulum
             for (int i = 0; i < 40 && !Program.Bos(); i++) Thread.Sleep(250);
             Program.KapatIste.Reset();
             AyarYaz(hedef);
-            bool gorev = GorevKur(exe, hedef);
-            using (var k = Registry.CurrentUser.CreateSubKey(RUN))
-                if (gorev) k.DeleteValue(GOREV, false); else k.SetValue(GOREV, "\"" + exe + "\"");
+            BaslangicAyarla(Ayar.Oku(Path.Combine(hedef, "ayarlar.ini")).Acik("baslangic", true), exe, hedef, true);   // kullanici kapattiysa guncelleme yeniden acmaz
             if (File.Exists(EskiKisayol)) File.Delete(EskiKisayol);
+            BaslatEkle(exe, hedef);
             Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = hedef });
         }
         catch (Exception e)
@@ -1731,7 +1757,7 @@ static class Kurulum
             if (!sessiz) MessageBox.Show(Dil("Kurulamadı: ", "Installation failed: ") + e.Message, BASLIK, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
-        if (!sessiz) MessageBox.Show(Dil("Hazır. Ekran birkaç saniye içinde dock'ta görünür.\n\nAyarlar ve kaldırma: saatin yanındaki tepsi simgesine sağ tıkla.\nİndirdiğin dosyayı silebilirsin.", "Done. The screen appears on the base station in a few seconds.\n\nSettings and uninstall: right-click the tray icon next to the clock.\nYou can delete the file you downloaded."), BASLIK, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (!sessiz) MessageBox.Show(Dil("Hazır. Ekran birkaç saniye içinde dock'ta görünür.\n\nAyarlar: saatin yanındaki simgeye çift tıkla ya da Başlat menüsünde Arctis yaz. Simge görünmüyorsa saatin yanındaki ^ okuna bas.\nKaldırma: simgeye sağ tıkla.\nİndirdiğin dosyayı silebilirsin.", "Done. The screen appears on the base station in a few seconds.\n\nSettings: double-click the icon next to the clock, or type Arctis in the Start menu. If you do not see the icon, click the ^ arrow next to the clock.\nUninstall: right-click the icon.\nYou can delete the file you downloaded."), BASLIK, MessageBoxButtons.OK, MessageBoxIcon.Information);
         return 0;
     }
 
@@ -1741,9 +1767,9 @@ static class Kurulum
         if (!sessiz && MessageBox.Show(Dil("Dock Ekranı kaldırılsın mı?\n\nUygulama kapanır, bir daha kendiliğinden başlamaz ve dock kendi ekranına döner.", "Uninstall the dashboard?\n\nIt closes, no longer starts by itself, and the base station returns to its own screen."), BASLIK, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return false;
         try
         {
-            Calistir(Sistem32("schtasks.exe"), "/Delete /F /TN \"" + GOREV + "\"");
-            using (var k = Registry.CurrentUser.CreateSubKey(RUN)) k.DeleteValue(GOREV, false);
+            BaslangicAyarla(false, "", "", false);
             if (File.Exists(EskiKisayol)) File.Delete(EskiKisayol);
+            if (File.Exists(BaslatKisayol)) File.Delete(BaslatKisayol);
         }
         catch (Exception e) { Yol.Log("Kaldirma: " + e.Message); }
         if (!sessiz)
@@ -1807,6 +1833,7 @@ static class Program
         if (Bos()) Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--tekrar " + tekrar) { UseShellExecute = false });
     }
 
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
     public static bool Bos()
     {
         bool yeni;
@@ -1816,6 +1843,7 @@ static class Program
     [STAThread]
     static int Main(string[] a)
     {
+        if (a.Length > 0 && a[0] == "--oturum" && Kurulum.ListedenKapali) return 0;
         if (a.Length > 1 && a[0] == "--fps-izni") return Kurulum.GrubaEkle(a[1]);
         if (a.Length > 0 && a[0] == "--kaldir") { if (Kurulum.Kaldir(Array.IndexOf(a, "--sessiz") > 0)) KapatIste.Set(); return 0; }
         if (a.Length > 0 && a[0] == "--kur" || a.Length == 0 && Kurulum.Gerekli)
@@ -1837,7 +1865,7 @@ static class Program
         bool yeni;
         using (var mx = new Mutex(true, "DockEkraniTek", out yeni))
         {
-            if (!yeni) { if (a.Length == 0) AyarIste.Set(); return 0; }   // zaten acikken yeniden calistirilirsa ayarlar acilir
+            if (!yeni) { if (a.Length == 0) { AllowSetForegroundWindow(-1); AyarIste.Set(); } return 0; }   // zaten acikken yeniden calistirilirsa ayarlar acilir
             KapatIste.Reset(); AyarIste.Reset();
             try { Kurulum.AyarYaz(Yol.Klasor); } catch (Exception e) { Yol.Log("Ayar dosyasi yazilamadi: " + e.Message); }
             Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--bekci " + Process.GetCurrentProcess().Id + " " + tekrar) { UseShellExecute = false });
