@@ -84,7 +84,7 @@ Hepsi ayarlardan değiştirilebilir.
 
 ## Kaldırma
 
-Tepsi simgesine sağ tıkla ve **Kaldır…** seç. Ayarların, sen silene kadar `DockEkrani` klasöründe kalır.
+Tepsi simgesine sağ tıkla ve **Kaldır…** seç ya da Windows'ta **Ayarlar > Uygulamalar > Yüklü uygulamalar** listesinden kaldır. Ayarların, sen silene kadar `DockEkrani` klasöründe kalır.
 
 ## Kendin derlemek istersen
 

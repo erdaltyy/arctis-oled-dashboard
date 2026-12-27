@@ -84,7 +84,7 @@ All of them can be changed in the settings.
 
 ## Uninstalling
 
-Right-click the tray icon and choose **Uninstall…**. Your settings stay in the `DockEkrani` folder until you delete it.
+Right-click the tray icon and choose **Uninstall…**, or use **Settings > Apps > Installed apps** in Windows. Your settings stay in the `DockEkrani` folder until you delete it.
 
 ## Building it yourself
 

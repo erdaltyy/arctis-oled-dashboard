@@ -29,8 +29,8 @@ using Windows.UI.Notifications.Management;
 [assembly: AssemblyProduct("Arctis OLED Dashboard")]
 [assembly: AssemblyDescription("https://github.com/erdaltyy/arctis-oled-dashboard")]
 [assembly: AssemblyCopyright("MIT License")]
-[assembly: AssemblyVersion("1.0.1.0")]
-[assembly: AssemblyFileVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]
+[assembly: AssemblyFileVersion("1.0.2.0")]
 
 enum Sayfa { Sistem, Logo, Muzik, Hava }
 
@@ -1728,6 +1728,20 @@ static class Kurulum
         catch (Exception e) { Yol.Log("Baslat menusu: " + e.Message); }
     }
 
+    // Windows Ayarlar > Uygulamalar > Yuklu uygulamalar
+    const string LISTE = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\ArctisOledDashboard";
+    static void ListeyeYaz(string exe, string klasor)
+    {
+        using (var k = Registry.CurrentUser.CreateSubKey(LISTE))
+        {
+            k.SetValue("DisplayName", BASLIK); k.SetValue("DisplayVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString(3)); k.SetValue("Publisher", "erdaltyy");
+            k.SetValue("DisplayIcon", exe); k.SetValue("InstallLocation", klasor); k.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture));
+            k.SetValue("EstimatedSize", (int)Math.Max(1, new FileInfo(exe).Length / 1024)); k.SetValue("URLInfoAbout", "https://github.com/erdaltyy/arctis-oled-dashboard");
+            k.SetValue("UninstallString", "\"" + exe + "\" --kaldir"); k.SetValue("QuietUninstallString", "\"" + exe + "\" --kaldir --sessiz");
+            k.SetValue("NoModify", 1); k.SetValue("NoRepair", 1);
+        }
+    }
+
     public static int Kur(bool sessiz, string hedef)
     {
         string exe = Path.Combine(hedef, "DockEkran.exe"); bool var = File.Exists(exe);
@@ -1750,6 +1764,7 @@ static class Kurulum
             BaslangicAyarla(Ayar.Oku(Path.Combine(hedef, "ayarlar.ini")).Acik("baslangic", true), exe, hedef, true);   // kullanici kapattiysa guncelleme yeniden acmaz
             if (File.Exists(EskiKisayol)) File.Delete(EskiKisayol);
             BaslatEkle(exe, hedef);
+            ListeyeYaz(exe, hedef);
             Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = hedef });
         }
         catch (Exception e)
@@ -1770,6 +1785,7 @@ static class Kurulum
             BaslangicAyarla(false, "", "", false);
             if (File.Exists(EskiKisayol)) File.Delete(EskiKisayol);
             if (File.Exists(BaslatKisayol)) File.Delete(BaslatKisayol);
+            Registry.CurrentUser.DeleteSubKeyTree(LISTE, false);
         }
         catch (Exception e) { Yol.Log("Kaldirma: " + e.Message); }
         if (!sessiz)
@@ -1845,7 +1861,7 @@ static class Program
     {
         if (a.Length > 0 && a[0] == "--oturum" && Kurulum.ListedenKapali) return 0;
         if (a.Length > 1 && a[0] == "--fps-izni") return Kurulum.GrubaEkle(a[1]);
-        if (a.Length > 0 && a[0] == "--kaldir") { if (Kurulum.Kaldir(Array.IndexOf(a, "--sessiz") > 0)) KapatIste.Set(); return 0; }
+        if (a.Length > 0 && a[0] == "--kaldir") { Application.EnableVisualStyles(); if (Kurulum.Kaldir(Array.IndexOf(a, "--sessiz") > 0)) KapatIste.Set(); return 0; }
         if (a.Length > 0 && a[0] == "--kur" || a.Length == 0 && Kurulum.Gerekli)
         {
             Application.EnableVisualStyles();
