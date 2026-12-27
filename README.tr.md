@@ -15,7 +15,7 @@ SteelSeries **Arctis Nova Pro Wireless** dock'unun küçük OLED ekranını kull
 - **Müzik yokken:** CPU, RAM ve GPU kullanımı
 - **Tam ekran oyunda:** FPS, CPU ve GPU
 - **Solda:** bildirim sayısı ve son uygulamanın ikonu (bildirim metni okunmaz)
-- **Saat başı 1 dakika:** hava durumu (konumunu yazarsan)
+- **Saat başı 1 dakika:** hava durumu (konumunu seçersen)
 
 ## OLED koruması
 
@@ -27,35 +27,36 @@ Ekran yanmasın diye koruma her zaman açıktır, kapatılamaz:
 
 ## Kurulum
 
-Gerekenler: Windows 11 ve USB ile bağlı Arctis Nova Pro Wireless dock. Ek program gerekmez, Windows'un kendi derleyicisi kullanılır.
+Gerekenler: Windows 11 ve USB ile bağlı Arctis Nova Pro Wireless dock.
 
-1. Bu sayfada **Code > Download ZIP** ile indir ve klasöre çıkar.
-2. İstersen `ayarlar.ini` içine hava durumu için konumunu yaz.
-3. Klasörde PowerShell aç ve sırayla çalıştır:
+1. **[ArctisOledDashboard.exe](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest/download/ArctisOledDashboard.exe)** dosyasını indir.
+2. Çift tıkla ve **Evet** de.
+
+Kullanıcı klasöründeki `DockEkrani` klasörüne kurulur, hemen açılır ve her oturum açılışında kendiliğinden başlar. Yönetici izni gerekmez. Güncellemek için yeni sürümü indirip aynısını yap, ayarların korunur.
+
+**Windows "bilinmeyen yayımcı" uyarısı gösterebilir**, çünkü dosya imzalı değil. İndirilen dosyaya güvenmek istemezsen kendin derleyebilirsin (aşağıda).
+
+## Ayarlar
+
+Saatin yanındaki tepsi simgesine çift tıkla.
+
+![Ayar penceresi](images/ayarlar.png)
+
+Hava durumu için şehrini ya da ilçeni arayıp listeden seç.
+
+### Oyunda FPS
+
+FPS, Windows'un kendi olay kayıtlarından sayılır, oyuna dokunulmaz. Windows buna yalnızca **Performans Günlüğü Kullanıcıları** grubundaki hesaplarda izin verir. Tepsi simgesine sağ tıkla, **Oyunda FPS göster (izin ver)…** seç, yönetici onayını ver, sonra oturumu kapatıp aç.
+
+Bu izin hesabındaki bütün programlar için geçerlidir. İzin vermezsen FPS dışındaki her şey çalışır. Geri almak için yönetici PowerShell'de:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\derle.ps1
+Remove-LocalGroupMember -SID S-1-5-32-559 -Member "$env:USERDOMAIN\$env:USERNAME"
 ```
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\kur.ps1
-```
-
-Uygulama `DockEkrani` adıyla kullanıcı klasörüne kurulur ve oturum açılınca kendiliğinden başlar. Ayarları sonradan oradaki `ayarlar.ini` dosyasından değiştirebilirsin.
-
-### FPS için ek izin
-
-FPS, Windows'un kendi olay kayıtlarından sayılır, oyuna dokunulmaz. Bunun için hesabının **Performans Günlüğü Kullanıcıları** grubunda olması gerekir. Yönetici PowerShell'de bir kez çalıştır, sonra oturumu kapatıp aç:
-
-```powershell
-Add-LocalGroupMember -SID S-1-5-32-559 -Member "$env:USERDOMAIN\$env:USERNAME"
-```
-
-Bu izin hesabındaki bütün programlar için geçerlidir. Geri almak için `Add` yerine `Remove` yaz. İzin vermezsen FPS dışındaki her şey çalışır.
 
 ## Ekran kartları
 
-GPU yüzdesi ve FPS, Windows'un bütün markalar için ortak ölçümünden okunur; NVIDIA, AMD, Intel ve işlemciye dahili kartlar için ayrı program gerekmez. Birden çok kart varsa o an en çok çalışan gösterilir. Tek bir kartı sabitlemek için `ayarlar.ini` içine adından bir parça yaz: `ekran_karti = RTX`
+GPU yüzdesi ve FPS, Windows'un bütün markalar için ortak ölçümünden okunur; NVIDIA, AMD, Intel ve işlemciye dahili kartlar için ayrı program gerekmez. Birden çok kart varsa o an en çok çalışan gösterilir. Ayarlardan tek bir kartı sabitleyebilirsin.
 
 Şimdiye kadar yalnızca Intel Arc A770 ve Intel UHD 730 ile denendi. NVIDIA ve AMD'de çalışması beklenir ama henüz denenmedi, sonucunu yazarsan seviniriz.
 
@@ -67,14 +68,14 @@ GPU yüzdesi ve FPS, Windows'un bütün markalar için ortak ölçümünden okun
 | Scroll Lock, hızlıca iki kez | Ekran koruyucuyu açar, kapatır |
 | Ctrl+Shift+F9 | Müzik çalarken CPU ekranına geçer, döner |
 
-Hepsi `ayarlar.ini` içinden değiştirilebilir.
+Hepsi ayarlardan değiştirilebilir.
 
 ## Bilmen gerekenler
 
 - Ses tekerleğini çevirince dock kısa süre kendi ses panelini gösterir.
 - Dock'un kendi menüsü çalışmaya devam eder: tekerleği basılı tut.
 - FPS yalnızca tam ekran ya da çerçevesiz oyunlarda görünür.
-- İnternete yalnızca hava durumu için bağlanır ([Open-Meteo](https://open-meteo.com)) ve yalnızca yazdığın konumu gönderir.
+- İnternete yalnızca hava durumu için bağlanır ([Open-Meteo](https://open-meteo.com)) ve yalnızca aradığın şehir adını ve seçtiğin yaklaşık konumu gönderir.
 - Tek bir dock ve bilgisayarda denendi. Kullanmak kendi sorumluluğundadır.
 
 ## Sorun mu var?
@@ -83,7 +84,17 @@ Hepsi `ayarlar.ini` içinden değiştirilebilir.
 
 ## Kaldırma
 
-Tepsi simgesinden **Çıkış** de, Görev Zamanlayıcı'daki "Dock Ekrani" görevini ve kullanıcı klasöründeki `DockEkrani` klasörünü sil.
+Tepsi simgesine sağ tıkla ve **Kaldır…** seç. Ayarların, sen silene kadar `DockEkrani` klasöründe kalır.
+
+## Kendin derlemek istersen
+
+Ek program gerekmez, Windows'un kendi derleyicisi kullanılır. **Code > Download ZIP** ile indirip çıkar, klasörde PowerShell aç ve çalıştır:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\derle.ps1
+```
+
+Sonra `DockEkran.exe` dosyasına çift tıkla ya da soru sormadan kurmak için `kur.ps1` çalıştır.
 
 ---
 
