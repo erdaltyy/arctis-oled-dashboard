@@ -2,7 +2,7 @@
 
 English | [Türkçe](README.tr.md)
 
-A small Windows tray app that turns the OLED screen on the SteelSeries **Arctis Nova Pro Wireless** base station into a useful dashboard. The menu and settings are in English or Turkish, following Windows. The text on the OLED itself, the settings file and the code comments are in Turkish for now.
+A small Windows tray app that turns the OLED screen on the SteelSeries **Arctis Nova Pro Wireless** base station into a useful dashboard. The screen, menu and settings are in English or Turkish, following Windows. The settings file and the code comments are in Turkish.
 
 ![The base station cycling through the music, game, weather and screensaver screens](images/dock.png)
 
@@ -17,12 +17,23 @@ A small Windows tray app that turns the OLED screen on the SteelSeries **Arctis 
 - **On the left:** notification count and the icon of the latest app (notification text is never read)
 - **For one minute every hour:** the weather, if you enter your location
 
+And for a few seconds, when it matters:
+
+- **New song:** the album cover in black and white
+- **Headset battery low:** a warning, and whether the spare is charged
+- **Microphone muted or unmuted:** a short notice; while muted, the headset icon becomes a crossed-out microphone
+- **Meeting in 5 minutes:** its name and a countdown, if you add your calendar
+- **After a game:** play time, average FPS and lowest FPS (the slowest 1% is left out). Needs the FPS permission below
+- **Claude desktop app sends a notification:** "Claude is waiting for you"
+
+Every one of them can be turned off. The weather key dismisses them early.
+
 ## Burn-in protection
 
 Protection is always on and cannot be turned off:
 
-- After 3 minutes without input, only a slowly drifting clock remains.
-- After 30 minutes the screen goes fully black. It goes black at once when the PC is locked.
+- After 3 minutes without input, only a slowly drifting clock remains, with a small cat walking on it. It dances to music, sweats when the CPU is busy and sleeps at night. An alert may replace the clock for a few seconds.
+- After 30 minutes the screen goes fully black. It goes black at once when the PC is locked. Alerts never light it up again.
 - The clock and the icons swap sides every half hour.
 
 ## Installation
@@ -43,6 +54,12 @@ Double-click the tray icon next to the clock, or type Arctis in the Start menu. 
 ![Settings window](images/settings.png)
 
 For the weather, search for your city and pick it from the list.
+
+### Calendar
+
+Paste your calendar's secret iCal link into the settings and press **Test**. In Google Calendar you find it on the web under **Settings > your calendar > Integrate calendar > Secret address in iCal format**. Outlook and iCloud offer similar links when you publish or share a calendar.
+
+Anyone who has this link can read your calendar, so do not share it. The app stores it only in `ayarlar.ini` on your PC and never writes the link or event names to the log. All-day events are ignored.
 
 ### FPS in games
 
@@ -75,12 +92,13 @@ All of them can be changed in the settings.
 - Turning the volume wheel briefly shows the base station's own volume panel.
 - The base station's own menu still works: hold the wheel.
 - FPS only appears in full-screen or borderless games.
-- The app only goes online for the weather ([Open-Meteo](https://open-meteo.com)) and sends nothing but the city name you search for and the approximate location you picked.
+- The app only goes online for the weather and your calendar. [Open-Meteo](https://open-meteo.com) receives nothing but the city name you search for and the approximate location you picked. If you add a calendar, it is read from its own server every 5 minutes.
+- For the Claude alert only the name of the notifying app is checked, never the text.
 - It has been tested on one PC and one base station. Use it at your own risk.
 
 ## Something wrong?
 
-[Open an issue](https://github.com/erdaltyy/arctis-oled-dashboard/issues/new/choose) and include what happened, your graphics card, your Windows version and the file `DockEkrani\dock.log` from your user folder. The log has no song titles or notification text, but it does contain the names of games you played and the local temperature, so look through it before sharing.
+[Open an issue](https://github.com/erdaltyy/arctis-oled-dashboard/issues/new/choose) and include what happened, your graphics card, your Windows version and the file `DockEkrani\dock.log` from your user folder. Never share `ayarlar.ini`: it may contain your calendar link. The log has no song titles or notification text, but it does contain the names of games you played and the local temperature, so look through it before sharing.
 
 ## Uninstalling
 

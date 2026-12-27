@@ -22,6 +22,7 @@ using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
 using Windows.Foundation;
 using Windows.Media.Control;
+using Windows.Storage.Streams;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
 
@@ -29,10 +30,11 @@ using Windows.UI.Notifications.Management;
 [assembly: AssemblyProduct("Arctis OLED Dashboard")]
 [assembly: AssemblyDescription("https://github.com/erdaltyy/arctis-oled-dashboard")]
 [assembly: AssemblyCopyright("MIT License")]
-[assembly: AssemblyVersion("1.0.2.0")]
-[assembly: AssemblyFileVersion("1.0.2.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyCompany("Kodpen")]
 
-enum Sayfa { Sistem, Logo, Muzik, Hava }
+enum Sayfa { Sistem, Logo, Muzik, Hava, Kapak, Uyari, Toplanti, Karne }
 
 static class Yol
 {
@@ -298,8 +300,32 @@ class Muzik
         y.Sure = t.EndTime - t.StartTime;
         y.Konum = t.Position - t.StartTime;
         if (t.LastUpdatedTime.Year > 2000) y.Olcum = t.LastUpdatedTime.UtcDateTime;
-        if (y.Ad.Length == 0) y.Ad = "Bilinmeyen parça";
+        if (y.Ad.Length == 0) y.Ad = Kurulum.Dil("Bilinmeyen parça", "Unknown track");
         Son = y;
+        if (KapakIste) KapakOku(y, b);
+    }
+
+    // Album kapagi. Bazi oynaticilar yeni sarkinin kapagini birkac saniye gec verir
+    public volatile bool KapakIste;
+    public volatile Bitmap Kapak; public DateTime KapakAn = DateTime.MinValue; public string KapakSarki = "";
+    string kapakAnahtar = ""; int kapakDeneme; DateTime kapakZaman;
+    void KapakOku(Sarki y, GlobalSystemMediaTransportControlsSessionMediaProperties b)
+    {
+        string a = y.Ad + "|" + y.Sanatci; DateTime an = DateTime.UtcNow;
+        if (a != kapakAnahtar) { kapakAnahtar = a; kapakDeneme = 5; kapakZaman = an.AddSeconds(1); }
+        if (kapakDeneme == 0 || an < kapakZaman) return;
+        kapakDeneme--; kapakZaman = an.AddSeconds(1);
+        if (b.Thumbnail == null) return;
+        Bitmap k = null;
+        try { using (var s = Bekle(b.Thumbnail.OpenReadAsync())) using (var d = new DataReader(s))
+              {
+                  if (s.Size == 0 || s.Size > 20000000) return;
+                  var v = new byte[Bekle(d.LoadAsync((uint)s.Size))]; d.ReadBytes(v);
+                  using (var o = new MemoryStream(v)) using (var r = Image.FromStream(o)) k = global::Kapak.Cevir(r);
+              } }
+        catch (Exception e) { if (kapakDeneme == 0) Yol.Log("Kapak: " + e.Message); return; }
+        kapakDeneme = 0;
+        if (k != null) { KapakSarki = y.Ad; KapakAn = an; Kapak = k; }
     }
 
     static bool Caliyor(GlobalSystemMediaTransportControlsSession s)
@@ -319,6 +345,9 @@ class Kulaklik
     public long SesOlay;                          // ses tekerleginin son hareketi (UTC tick)
     static int SesYuzde(byte b) { return (int)Math.Round((56 - Math.Min(56, (int)b)) / 56.0 * 100); }   // 0 = en yuksek, 56 = sessiz
     public volatile int Anc = -1;                 // 0 kapali, 1 dis ses (transparency), 2 acik
+
+    public volatile int Mik = -1;                 // 0 acik, 1 kapali, -1 bilinmiyor (kulaklik bagli degil)
+    public Action<bool> MikDegisti = delegate { };
 
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_Device_Interface_List_SizeW(out uint n, ref Guid g, string id, uint f);
     [DllImport("cfgmgr32.dll", CharSet = CharSet.Unicode)] static extern int CM_Get_Device_Interface_ListW(ref Guid g, string id, [Out] char[] b, uint n, uint f);
@@ -376,6 +405,8 @@ class Kulaklik
                             Kabloda = v[15] == 2; Bagli = v[15] != 1;
                             if (v[10] != Anc) Yol.Log("ANC: " + (v[10] == 2 ? "acik" : v[10] == 1 ? "dis ses" : v[10] == 0 ? "kapali" : "bilinmeyen " + v[10]));
                             Anc = v[10];
+                            int mik = v[15] == 1 ? -1 : v[9] == 1 ? 1 : 0;
+                            if (mik != Mik) { bool haber = mik >= 0 && Mik >= 0; Mik = mik; if (mik >= 0) Yol.Log("Mikrofon: " + (mik == 1 ? "kapali" : "acik")); if (haber) MikDegisti(mik == 1); }
                             if (!Okundu) Yol.Log("Kulaklik durum=" + v[15] + " pil=" + v[6] + "/8 yuva=" + v[7] + "/8");
                             Okundu = true;
                         }
@@ -423,6 +454,7 @@ class Bildirim
     public volatile string Ikon = "";             // taninan en yeni uygulamanin ikonu, yoksa bos
     public DateTime SonYeni = DateTime.MinValue;
     HashSet<uint> eski; bool uyarildi;
+    public Action ClaudeGeldi = delegate { };       // yalnizca uygulama adina bakilir, metin okunmaz
 
     public void Oku()
     {
@@ -436,18 +468,22 @@ class Bildirim
         var liste = new List<UserNotification>(Muzik.Bekle(l.GetNotificationsAsync(NotificationKinds.Toast)));
         liste.Sort((a, b) => b.CreationTime.CompareTo(a.CreationTime));
         var id = new HashSet<uint>();
-        string ikon = "";
+        string ikon = ""; bool claude = false;
         foreach (var n in liste)
         {
             id.Add(n.Id);
-            if (ikon.Length > 0) continue;
+            bool taze = eski != null && !eski.Contains(n.Id);
+            if (ikon.Length > 0 && !taze) continue;
             string ad = "";
             try { ad = n.AppInfo.AppUserModelId + " "; } catch { }
             try { ad += n.AppInfo.DisplayInfo.DisplayName; } catch { }
-            ikon = Ikonlar.Bul(ad);
+            string bu = Ikonlar.Bul(ad);
+            if (ikon.Length == 0) ikon = bu;
+            if (taze && bu == "claude") claude = true;
         }
         if (eski != null) foreach (uint i in id) if (!eski.Contains(i)) { SonYeni = DateTime.UtcNow; break; }
         eski = id; Ikon = ikon; Toplam = liste.Count;
+        if (claude) ClaudeGeldi();
     }
 }
 
@@ -534,7 +570,7 @@ class Hava
     }
 }
 
-class Durum { public Hava Hv; public Sistem Sis; public Sarki Sarki; public Kulaklik Kulak; public Bildirim Bil; public float[] Dalga; public int Fps; }
+class Durum { public Hava Hv; public Sistem Sis; public Sarki Sarki; public Kulaklik Kulak; public Bildirim Bil; public float[] Dalga; public int Fps; public Bitmap Kapak; public Uyari Uy; public Etkinlik Top; public Karne Kar; }
 
 // ---------------------------------------------------------------- Ekolayzir (bilgisayardan cikan ses; yalnizca anlik olculur, kaydedilmez)
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator { }
@@ -805,6 +841,7 @@ class Fps
     {
         string isim; int pid = izinli ? Oyun(out isim) : Bos(out isim);
         DateTime an = DateTime.UtcNow;
+        KarneTut(pid, an);
         if (pid != 0) sonOyun = an;
         if (pid != hedef) { lock (kilit) { hedef = pid; kare.Clear(); cekirdek.Clear(); } ad = isim; yazildi = false; Deger = 0; }
         if (pid == 0) { if (acik && (an - sonOyun).TotalSeconds > 15) { Durdur(); acik = false; } return; }
@@ -819,6 +856,32 @@ class Fps
     }
     static int Bos(out string s) { s = ""; return 0; }
 
+    // Oyun kapaninca sure ve FPS ozeti. Yalnizca oyunun onde oldugu saniyeler sayilir
+    public volatile Karne Son;
+    int karnePid; double karneSure; DateTime karneAn; readonly List<int> karneFps = new List<int>();
+    void KarneTut(int pid, DateTime an)
+    {
+        if (karnePid != 0 && pid != karnePid)
+        {
+            bool bitti = pid != 0;
+            if (!bitti) try { using (Process.GetProcessById(karnePid)) { } } catch (ArgumentException) { bitti = true; }
+            if (bitti) { Son = KarneYap(karneSure, karneFps) ?? Son; if (karneSure >= 120) Yol.Log("Oyun bitti: " + (int)(karneSure / 60) + " dk"); karnePid = 0; }
+        }
+        if (pid != 0)
+        {
+            if (karnePid == 0) { karnePid = pid; karneSure = 0; karneFps.Clear(); }
+            else { double g = (an - karneAn).TotalSeconds; if (g < 4) karneSure += g; if (Deger > 0) karneFps.Add(Deger); }
+        }
+        karneAn = an;
+    }
+    public static Karne KarneYap(double sure, List<int> f)
+    {
+        if (sure < 120 || f.Count < 60) return null;                                    // kisa acilip kapananlar ve olculemeyenler
+        double t = 0; foreach (int x in f) t += x;
+        var s = new List<int>(f); s.Sort();
+        return new Karne { Dakika = (int)(sure / 60), Ort = (int)Math.Round(t / f.Count), EnAz = s[s.Count / 100 + 1] };   // en yavas %1 (yukleme ekranlari) atilir
+    }
+
     // Oturum programdan bagimsiz yasar; cokmeden kalan varsa ada gore kapatilir
     public void Durdur()
     {
@@ -829,10 +892,10 @@ class Fps
 }
 
 // ---------------------------------------------------------------- Cizim
-class Cizer
+partial class Cizer
 {
     public const int W = 128, H = 64;
-    static readonly CultureInfo TR = new CultureInfo("tr-TR");
+    static readonly CultureInfo TR = new CultureInfo(Kurulum.Dil("tr-TR", "en-US"));
     static readonly StringFormat F = new StringFormat(StringFormat.GenericTypographic) { FormatFlags = StringFormatFlags.NoWrap | StringFormatFlags.MeasureTrailingSpaces | StringFormatFlags.NoClip };
     readonly Font saatF = new Font("Bahnschrift", 19, FontStyle.Regular, GraphicsUnit.Pixel);
     readonly Font gezenF = new Font("Bahnschrift", 25, FontStyle.Regular, GraphicsUnit.Pixel);   // ekran koruyucu saati
@@ -912,7 +975,11 @@ class Cizer
             g.Clear(Color.Black);
             g.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit;
             X0 = BildirimVar(d.Bil) ? 17 : 0;
-            if (s == Sayfa.Sistem) SistemCiz(g, d.Sis, d.Fps);
+            if (s == Sayfa.Kapak && d.Kapak != null) { KapakCiz(g, d.Kapak, an, gecen, d.Sarki); return b; }
+            if (s == Sayfa.Uyari && d.Uy != null) UyariCiz(g, d.Uy, gecen);
+            else if (s == Sayfa.Toplanti && d.Top != null) ToplantiCiz(g, d.Top, an, gecen);
+            else if (s == Sayfa.Karne && d.Kar != null) KarneCiz(g, d.Kar);
+            else if (s != Sayfa.Logo && s != Sayfa.Muzik && s != Sayfa.Hava) SistemCiz(g, d.Sis, d.Fps);
             else if (s == Sayfa.Muzik) MuzikCiz(g, gecen, d.Sarki);
             else if (s == Sayfa.Hava) HavaCiz(g, d.Hv);
             else LogoCiz(g, an);
@@ -952,9 +1019,10 @@ class Cizer
     }
 
     // Bosta: kucuk saat ve altinda hava durumu, ekranin her yerinde yavasca suzulur
-    public Bitmap BostaCiz(DateTime an, bool siyah, Hava h)
+    public Bitmap BostaCiz(DateTime an, bool siyah, Hava h, KediHal kedi)
     {
-        const int BW = 60, BH = 33;                  // hava olmasa da ayni alan: gelip gidince konum sicramaz
+        const int BW = 60;                           // hava olmasa da ayni alan: gelip gidince konum sicramaz
+        int K = kedi == KediHal.Yok ? 0 : 12, BH = 33 + K;
         var b = new Bitmap(W, H, PixelFormat.Format32bppArgb);
         using (var g = Graphics.FromImage(b))
         {
@@ -962,6 +1030,7 @@ class Cizer
             if (siyah) return b;
             g.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit;
             int x = Suzul(an, 3, W - BW), y = Suzul(an, 1.7, H - BH);
+            if (K > 0) { KediCiz(g, kedi, an, x, y + 11, BW); y += K; }
             string s = an.ToString("HH:mm");
             Yaz(g, s, gezenF, x + (int)((BW - Gen(g, s, gezenF)) / 2), y - 1);
             if (h == null || !h.Taze) return b;
@@ -1013,7 +1082,7 @@ class Cizer
         if (!k.Okundu) return;
         // Yerler sabit: ANC solda, kulaklik ortada, yedek pil sagda. Kulaklik kapaliyken ANC de kapali gorunur
         AncCiz(g, 60, 10, k.Bagli ? k.Anc : 0, Ters(an));
-        Simge(g, KULAK, 87, 12, Brushes.White);
+        Simge(g, k.Bagli && k.Mik == 1 && A.Acik("mikrofon", true) ? Simgeler.MIK_KUCUK : KULAK, 87, 12, Brushes.White);
         if (k.Bagli) PilCiz(g, 98, k.Pil, k.Kabloda, an);
         else Simge(g, CARPI, 98, 13, Brushes.White);
         Simge(g, SIMSEK, 112, 12, Brushes.White);
@@ -1072,10 +1141,10 @@ class Cizer
         Sutun(g, 2, "GPU", s.Gpu);
     }
 
-    void Sutun(Graphics g, int n, string etiket, int yuzde)
+    void Sutun(Graphics g, int n, string etiket, int yuzde) { Sutun(g, n, etiket, yuzde < 0 ? "-" : yuzde.ToString()); }
+    void Sutun(Graphics g, int n, string etiket, string s)
     {
         float orta = X0 + IW * (2 * n + 1) / 6f;
-        string s = yuzde < 0 ? "-" : yuzde.ToString();
         Yaz(g, etiket, kucuk, orta - Gen(g, etiket, kucuk) / 2, 28);
         Yaz(g, s, rakam, orta - Gen(g, s, rakam) / 2, 41);
     }
@@ -1183,7 +1252,7 @@ class Cizer
             g.ResetClip();
             return;
         }
-        string selam = an.Hour >= 5 && an.Hour < 12 ? "Günaydın" : an.Hour >= 12 && an.Hour < 17 ? "İyi günler" : "İyi akşamlar";
+        string selam = an.Hour >= 5 && an.Hour < 12 ? Kurulum.Dil("Günaydın", "Good morning") : an.Hour >= 12 && an.Hour < 17 ? Kurulum.Dil("İyi günler", "Good afternoon") : Kurulum.Dil("İyi akşamlar", "Good evening");
         Orta(g, selam, baslik, 25);
         Orta(g, A.Metin("isim", Environment.UserName), kucuk, 44);
     }
@@ -1397,8 +1466,10 @@ class Uygulama : ApplicationContext
     {
         var y = Ayar.Oku();
         bool yer = y.Metin("hava_enlem", "") + "/" + y.Metin("hava_boylam", "") != ayar.Metin("hava_enlem", "") + "/" + ayar.Metin("hava_boylam", "");
+        bool tak = y.Metin("takvim", "") != ayar.Metin("takvim", "");
         lock (kilit) { ayar = y; cizer = new Cizer(y); }
-        sistem.Yukle(y);
+        sistem.Yukle(y); muzik.KapakIste = y.Acik("kapak", true);
+        if (tak) { takvim.Unut(); takvimIste = true; }
         if (yer) { hava.Unut(); havaIste = true; }
         KisayolKur();
         Yol.Log("Ayarlar yuklendi");
@@ -1457,13 +1528,19 @@ class Uygulama : ApplicationContext
             if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionLock) Koruma.Kilitli = true;
             else if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionUnlock) Koruma.Kilitli = false;
         };
+        muzik.KapakIste = ayar.Acik("kapak", true);
+        kulak.MikDegisti = k => { if (ayar.Acik("mikrofon", true)) Uyar(Uyari.Mikrofon(k)); };
+        bildirim.ClaudeGeldi = () => { if (ayar.Acik("claude", true)) Uyar(Uyari.Claude()); };
+        if (Program.TestOrnek) OrnekGoster();
+        Baslat(delegate { PilYokla(); }, 1000, "pil");
+        Baslat(delegate { for (int i = 0; i < 600 && !dur && !takvimIste; i++) Thread.Sleep(500); TakvimYokla(); }, 100, "takvim");
         Baslat(delegate { sistem.Olc(); }, 1000, "sistem");
         Baslat(delegate { muzik.Oku(); }, 500, "muzik");
         Baslat(delegate { for (int i = 0; i < 40 && !dur && !havaIste; i++) Thread.Sleep(500); HavaYokla(); }, 100, "hava");
         Baslat(delegate { fps.Olc(ayar.Acik("fps", true) && !dur); }, 1000, "fps");
         Baslat(delegate { dalga.Dinle(() => muzikte && !dur); }, 500, "ekolayzir");
         Baslat(delegate { kulak.Dinle(() => dur); }, 3000, "kulaklik");
-        Baslat(delegate { if (ayar.Acik("bildirimler", true)) bildirim.Oku(); }, 2000, "bildirim");
+        Baslat(delegate { if (ayar.Acik("bildirimler", true) || ayar.Acik("claude", true)) bildirim.Oku(); }, 2000, "bildirim");
         cizim = new Thread(CizimDongusu) { IsBackground = true };
         cizim.Start();
     }
@@ -1496,11 +1573,76 @@ class Uygulama : ApplicationContext
         else ikinci.Start();
     }
 
+    // ---- Kisa sureli ekranlar
+    readonly List<Uyari> uyarilar = new List<Uyari>();
+    readonly Takvim takvim = new Takvim(); volatile bool takvimIste = true;
+    string toplantiKapali = ""; Karne karneKapali;
+    void Uyar(Uyari u)
+    {
+        lock (kilit) { uyarilar.RemoveAll(x => x.Tur == u.Tur); if (u.Tur == "mikrofon") uyarilar.Insert(0, u); else uyarilar.Add(u); }
+        Yol.Log("Uyari: " + u.Tur);
+    }
+    // Kademe 2'de (siyah ekran) hic cagrilmaz; o sirada gelen uyari iki dakikada eskir
+    Uyari SiradakiUyari(DateTime utc)
+    {
+        while (uyarilar.Count > 0)
+        {
+            var u = uyarilar[0];
+            if (u.Bitis == DateTime.MinValue && (utc - u.Dogus).TotalMinutes < 2) u.Bitis = utc.AddSeconds(u.Saniye);
+            if (utc < u.Bitis) return u;
+            uyarilar.RemoveAt(0);
+        }
+        return null;
+    }
+    // Hava tusu, ekrandaki kisa sureli sayfayi kapatir
+    bool KisaKapat()
+    {
+        if (sayfa == Sayfa.Uyari && uyarilar.Count > 0) { uyarilar.RemoveAt(0); return true; }
+        if (sayfa == Sayfa.Toplanti) { var e = takvim.Yakin(DateTime.UtcNow, 5); if (e != null) { toplantiKapali = e.Anahtar; return true; } }
+        if (sayfa == Sayfa.Karne) { karneKapali = fps.Son; return true; }
+        return false;
+    }
+
+    // Her kademede bir kez uyarir; pil degisince ya da sarja takilinca sifirlanir
+    int pilUyari = 9, pilSayac;
+    void PilYokla()
+    {
+        if (!kulak.Okundu || !kulak.Bagli) { pilSayac = 0; return; }
+        if (kulak.Kabloda || kulak.Pil >= 4) { pilUyari = 9; pilSayac = 0; return; }
+        if (!ayar.Acik("pil_uyari", true) || kulak.Pil > 2 || kulak.Pil >= pilUyari) { pilSayac = 0; return; }
+        if (++pilSayac < 10 || Koruma.Kademe(ayar, Interlocked.Read(ref kulak.SonOlay)) == 2) return;    // baglanirken bir an 0 okunabilir
+        pilUyari = kulak.Pil; pilSayac = 0; Uyar(Uyari.Pil(kulak.YuvaPil));
+    }
+
+    void TakvimYokla()
+    {
+        string a = ayar.Metin("takvim", "");
+        if (a == "") { takvimIste = false; return; }
+        if (Koruma.Kademe(ayar, Interlocked.Read(ref kulak.SonOlay)) == 2) { takvimIste = true; Thread.Sleep(3000); return; }   // ekran siyahken internete cikilmaz, acilinca hemen alinir
+        takvimIste = false; takvim.Oku(a);
+    }
+
+    void OrnekGoster()
+    {
+        takvim.Ornek(new Etkinlik { Ad = Kurulum.Dil("Örnek toplantı", "Sample meeting"), Bas = DateTime.UtcNow.AddSeconds(35) });
+        foreach (var u in new[] { Uyari.Pil(8), Uyari.Mikrofon(true), Uyari.Claude() }) { u.Saniye = 4; Uyar(u); }
+    }
+
+    double cpuOrt;
+    KediHal KediDurumu(DateTime an)
+    {
+        if (!ayar.Acik("kedi", true)) return KediHal.Yok;
+        if (muzik.Son.Caliyor) return KediHal.Dans;
+        if (cpuOrt >= 75) return KediHal.Ter;
+        return an.Hour >= 23 || an.Hour < 7 ? KediHal.Uyku : KediHal.Yuru;
+    }
+
     // Muzik calarken her basista sirayla: hava durumu, CPU, muzik. Muzik yokken hava durumunu acip kapatir.
     void Siradaki()
     {
         lock (kilit)
         {
+            if (KisaKapat()) return;
             if (anaSayfa != Sayfa.Muzik) { HavaGoster(); return; }
             Interlocked.Exchange(ref korBitis, 0);
             if (sayfa == Sayfa.Hava || DateTime.UtcNow < havaElle) { havaElle = DateTime.MinValue; sistemAc = true; }
@@ -1558,7 +1700,7 @@ class Uygulama : ApplicationContext
 
     // Akilli gecis kurallari
     string sonParca = "";
-    Sayfa Sec(DateTime an, DateTime utc)
+    Sayfa Sec(DateTime an, DateTime utc, Uyari uyari, Etkinlik top, bool topOne)
     {
         var calan = muzik.Son;
         if (calan.Caliyor && calan.Ad != sonParca)
@@ -1573,11 +1715,16 @@ class Uygulama : ApplicationContext
             zorla = null;
         }
         if (muzik.Son.Caliyor) muzikSon = utc;
+        if (uyari != null) return Sayfa.Uyari;
+        if (top != null && (topOne || fps.Deger == 0)) return Sayfa.Toplanti;    // oyunda yalnizca ilk ve son saniyelerde
+        var kr = fps.Son;
+        if (kr != null && kr != karneKapali && fps.Deger == 0 && (utc - kr.An).TotalSeconds < 20 && ayar.Acik("oyun_karnesi", true)) return Sayfa.Karne;
         bool calar = ayar.Acik("muzik", true) && (utc - muzikSon).TotalSeconds < ayar.Sayi("muzik_bekleme", 5);
         Sayfa ana = calar ? Sayfa.Muzik : Sayfa.Sistem;
         if (ana != anaSayfa) { anaSayfa = ana; sistemAc = false; }   // durum degisince secim sifirlanir
         // Saat basi 1 dakika CPU ekraninin yerine hava durumu. Muzik calarken ve karartilmis ekranda devreye girmez.
         if (hava.Taze && (utc < havaElle || an.Minute == 0 && an.Hour != havaKapali && ana == Sayfa.Sistem)) return Sayfa.Hava;
+        if (ana == Sayfa.Muzik && !sistemAc && calan.Caliyor && muzik.Kapak != null && muzik.KapakSarki == calan.Ad && (utc - muzik.KapakAn).TotalSeconds < 6 && ayar.Acik("kapak", true)) return Sayfa.Kapak;
         return sistemAc ? Sayfa.Sistem : ana;
     }
 
@@ -1597,23 +1744,30 @@ class Uygulama : ApplicationContext
                 bool dockta;
                 lock (kilit)
                 {
-                    Sayfa s = Sec(an, utc);
-                    var sr = muzik.Son;
-                    if (s != sayfa && (s == Sayfa.Hava || sayfa == Sayfa.Hava)) Yol.Log("Hava ekrani: " + (s == Sayfa.Hava ? "acildi" : "kapandi"));
-                    if (s != sayfa && Muzik.Test != DateTime.MaxValue) Yol.Log("Sayfa: " + s);
-                    if (s != sayfa) { eski = ekran; sayfa = s; bas = utc; gecis = utc; }
-                    if (s == Sayfa.Muzik && sr.Ad + sr.Sanatci != parca) { parca = sr.Ad + sr.Sanatci; bas = utc; }
-                    // Piksel yanmasina karsi goruntu her dakika 1 piksel kayar
-                    int kay = an.Minute % 3, asagi = an.Minute / 3 % 3;   // 9 konum, dakikada bir
                     int kad = Koruma.Kademe(ayar, Interlocked.Read(ref kulak.SonOlay));
                     if (Interlocked.Read(ref kulak.SesOlay) > Interlocked.Read(ref korBas)) Interlocked.Exchange(ref korBitis, 0);   // tekerlek cevrilince dock'un ses ekranina yer ac
                     if (kad == 0 && utc.Ticks < Interlocked.Read(ref korBitis)) kad = 1;
+                    // Uyari ve toplanti, gezen saatin yerine birkac saniye gecebilir. Siyah ekrani hicbir sey acamaz.
+                    var uyari = kad < 2 ? SiradakiUyari(utc) : null;
+                    var top = kad < 2 ? takvim.Yakin(utc, 5) : null;
+                    if (top != null && top.Anahtar == toplantiKapali) top = null;
+                    double kalan = top == null ? 0 : (top.Bas - utc).TotalSeconds; bool topOne = top != null && (kalan > 285 || kalan < 30);
+                    if (kad == 1 && (uyari != null || topOne)) kad = 0;
+                    cpuOrt += (Math.Max(0, sistem.Cpu) - cpuOrt) * .04;
+                    Sayfa s = Sec(an, utc, uyari, top, topOne);
+                    var sr = muzik.Son;
+                    if (s != sayfa && (s == Sayfa.Hava || sayfa == Sayfa.Hava)) Yol.Log("Hava ekrani: " + (s == Sayfa.Hava ? "acildi" : "kapandi"));
+                    if (s != sayfa && (Program.TestOrnek || Muzik.Test != DateTime.MaxValue)) Yol.Log("Sayfa: " + s);
+                    if (s != sayfa) { eski = s == Sayfa.Kapak || sayfa == Sayfa.Kapak ? null : ekran; sayfa = s; bas = utc; gecis = utc; }
+                    if (s == Sayfa.Muzik && sr.Ad + sr.Sanatci != parca) { parca = sr.Ad + sr.Sanatci; bas = utc; }
+                    // Piksel yanmasina karsi goruntu her dakika 1 piksel kayar
+                    int kay = an.Minute % 3, asagi = an.Minute / 3 % 3;   // 9 konum, dakikada bir
                     muzikte = kad == 0 && muzik.Son.Caliyor && anaSayfa == Sayfa.Muzik && ayar.Acik("ekolayzir", true);
                     // Ses degisince dock kendi ses ekranini gosterir; ustune yazmak titretiyor. O sirada ekran dock'un.
                     // Kararma kademelerinde uygulanmaz: OLED korumasi her zaman once gelir.
                     dockta = kad == 0 && utc.Ticks - Interlocked.Read(ref kulak.SesOlay) < 25000000;
                     if (kad > 0) { eski = null; kay = 0; asagi = 0; }
-                    using (var b = kad > 0 ? cizer.BostaCiz(an, kad == 2, ayar.Acik("hava", true) ? hava : null) : cizer.Ciz(s, an, (utc - bas).TotalSeconds, new Durum { Hv = hava, Sis = sistem, Sarki = sr, Kulak = kulak, Bil = bildirim, Fps = fps.Deger, Dalga = dalga.Acik && kad == 0 ? dalga.Seviye : null })) yeni = Cizer.Paketle(b, kay, asagi);
+                    using (var b = kad > 0 ? cizer.BostaCiz(an, kad == 2, ayar.Acik("hava", true) ? hava : null, KediDurumu(an)) : cizer.Ciz(s, an, (utc - bas).TotalSeconds, new Durum { Hv = hava, Sis = sistem, Sarki = sr, Kulak = kulak, Bil = bildirim, Fps = fps.Deger, Kapak = muzik.Kapak, Uy = uyari, Top = top, Kar = fps.Son, Dalga = dalga.Acik && kad == 0 ? dalga.Seviye : null })) yeni = Cizer.Paketle(b, kay, asagi);
                     if (kad != kademe)
                     {
                         int yanan = 0;
@@ -1734,7 +1888,7 @@ static class Kurulum
     {
         using (var k = Registry.CurrentUser.CreateSubKey(LISTE))
         {
-            k.SetValue("DisplayName", BASLIK); k.SetValue("DisplayVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString(3)); k.SetValue("Publisher", "erdaltyy");
+            k.SetValue("DisplayName", BASLIK); k.SetValue("DisplayVersion", Assembly.GetExecutingAssembly().GetName().Version.ToString(3)); k.SetValue("Publisher", "Kodpen");
             k.SetValue("DisplayIcon", exe); k.SetValue("InstallLocation", klasor); k.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd", CultureInfo.InvariantCulture));
             k.SetValue("EstimatedSize", (int)Math.Max(1, new FileInfo(exe).Length / 1024)); k.SetValue("URLInfoAbout", "https://github.com/erdaltyy/arctis-oled-dashboard");
             k.SetValue("UninstallString", "\"" + exe + "\" --kaldir"); k.SetValue("QuietUninstallString", "\"" + exe + "\" --kaldir --sessiz");
@@ -1849,6 +2003,7 @@ static class Program
         if (Bos()) Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--tekrar " + tekrar) { UseShellExecute = false });
     }
 
+    public static bool TestOrnek;                 // --test-ornek: uyari ekranlarini dock'ta sirayla gosterir
     [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
     public static bool Bos()
     {
@@ -1877,6 +2032,7 @@ static class Program
         if (a.Length > 1 && a[0] == "--test-fps") Fps.Test = a[1];
         if (a.Length > 0 && a[0] == "--test-muzik") Muzik.Test = DateTime.UtcNow;
         if (a.Length > 0 && a[0] == "--test-cok") new Thread(() => { Thread.Sleep(3000); throw new Exception("deneme cokmesi"); }) { IsBackground = true }.Start();
+        if (Array.IndexOf(a, "--test-ornek") >= 0) TestOrnek = true;
         if (a.Length > 1 && a[0] == "--test-bosta") Koruma.TestEk = int.Parse(a[1]);
         bool yeni;
         using (var mx = new Mutex(true, "DockEkraniTek", out yeni))
@@ -1893,6 +2049,19 @@ static class Program
         return 0;
     }
 
+    static Bitmap OrnekKapak()
+    {
+        var b = new Bitmap(256, 256);
+        using (var g = Graphics.FromImage(b))
+        {
+            using (var f = new LinearGradientBrush(new Rectangle(0, 0, 256, 256), Color.FromArgb(10, 10, 25), Color.FromArgb(235, 180, 140), 90f)) g.FillRectangle(f, 0, 0, 256, 256);
+            g.FillEllipse(Brushes.White, 84, 52, 100, 100);
+            using (var f = new SolidBrush(Color.FromArgb(70, 60, 80))) g.FillPolygon(f, new[] { new System.Drawing.Point(-40, 256), new System.Drawing.Point(70, 150), new System.Drawing.Point(180, 256) });
+            g.FillPolygon(Brushes.Black, new[] { new System.Drawing.Point(90, 256), new System.Drawing.Point(190, 170), new System.Drawing.Point(300, 256) });
+        }
+        return b;
+    }
+
     // Sayfalari dock'a gondermeden buyutulmus PNG olarak kaydeder
     static void Onizle(string cikti)
     {
@@ -1904,8 +2073,7 @@ static class Program
             try { m.Oku(); Yol.Log("Medya okundu, caliyor=" + m.Son.Caliyor); } catch (Exception e) { Yol.Log("Medya: " + e); }
             Yol.Log(string.Format("Olcum cpu={0} ram={1} gpu={2}", s.Cpu, s.Ram, s.Gpu));
             s.Cpu = 42; s.Ram = 58; s.Gpu = 87;   // onizleme icin ornek degerler
-            var kisa = new Sarki { Ad = "Örnek Şarkı", Sanatci = "Örnek Sanatçı", Caliyor = true, Konum = TimeSpan.FromSeconds(83), Sure = TimeSpan.FromSeconds(225) };
-            var uzun = new Sarki { Ad = "Çok Uzun İsimli Bir Örnek Şarkı", Sanatci = "Örnek Sanatçı", Caliyor = true };
+            var kisa = new Sarki { Ad = Kurulum.Dil("Örnek Şarkı", "Sample Song"), Sanatci = Kurulum.Dil("Örnek Sanatçı", "Sample Artist"), Caliyor = true, Konum = TimeSpan.FromSeconds(83), Sure = TimeSpan.FromSeconds(225) };
             DateTime an = new DateTime(2026, 12, 27, 20, 48, 36);
             var acik = new Kulaklik { Okundu = true, Bagli = true, Pil = 6, YuvaPil = 3, Anc = 2, Ses = 72 };
             var ancsiz = new Kulaklik { Okundu = true, Bagli = true, Pil = 6, YuvaPil = 3, Anc = 0, Ses = 0 };
@@ -1919,12 +2087,20 @@ static class Program
             Func<int, int, bool, Kulaklik, Bildirim, Bitmap> H = delegate(int kod, int der, bool gece, Kulaklik ku, Bildirim bi)
             { return c.Ciz(Sayfa.Hava, an.AddMinutes(-20), 0, new Durum { Hv = new Hava { Derece = der, Kod = kod, Gece = gece, EnAz = der - 4, EnCok = der + 3 }, Sis = s, Kulak = ku, Bil = bi }); };
             Func<int, int, bool, Hava> O = delegate(int kod, int der, bool gece) { var h = new Hava { Derece = der, Kod = kod, Gece = gece }; h.Ornek(); return h; };
+            var azPil = new Kulaklik { Okundu = true, Bagli = true, Pil = 2, YuvaPil = 8, Anc = 2, Ses = 72 };
+            var sessiz = new Kulaklik { Okundu = true, Bagli = true, Pil = 6, YuvaPil = 3, Anc = 2, Ses = 72, Mik = 1 };
+            Bitmap kap; using (var o = OrnekKapak()) kap = Kapak.Cevir(o);
+            var et = new Etkinlik { Ad = Kurulum.Dil("Haftalık toplantı", "Weekly meeting"), Bas = an.AddMinutes(-20).ToUniversalTime().AddSeconds(272) };
+            Func<Sayfa, Kulaklik, Bildirim, Bitmap> K = (sy, ku, bi) => c.Ciz(sy, an.AddMinutes(-20), 0, new Durum { Sis = s, Sarki = kisa, Kulak = ku, Bil = bi, Kapak = kap, Top = et, Kar = new Karne { Dakika = 84, Ort = 141, EnAz = 97 } });
+            Func<Uyari, Kulaklik, Bildirim, Bitmap> U = (uy, ku, bi) => c.Ciz(Sayfa.Uyari, an.AddMinutes(-20), 0, new Durum { Sis = s, Sarki = kisa, Kulak = ku, Bil = bi, Uy = uy });
             var l = new[] { c.Ciz(Sayfa.Muzik, an, 1, D(kisa, acik, b3)), c.Ciz(Sayfa.Sistem, an.AddMinutes(-20), 0, D(kisa, acik, b0)), H(3, 9, true, acik, b0),
                             H(0, 34, false, acik, b3), H(0, 7, true, ancsiz, bp), H(2, 22, false, acik, b0),
-                            c.BostaCiz(an, false, O(3, 9, true)), c.BostaCiz(an.AddSeconds(9), false, O(61, 12, false)), c.BostaCiz(an.AddSeconds(23), false, O(0, 34, false)),
-                            c.BostaCiz(an.AddSeconds(31), false, O(73, -5, false)), c.BostaCiz(an.AddSeconds(38), false, O(2, 22, false)), c.BostaCiz(an.AddSeconds(47), false, null) };
+                            K(Sayfa.Kapak, acik, b0), K(Sayfa.Karne, acik, b0), K(Sayfa.Toplanti, acik, b3),
+                            U(Uyari.Pil(8), azPil, b0), U(Uyari.Mikrofon(true), sessiz, b0), U(Uyari.Claude(), acik, new Bildirim { Toplam = 1, Ikon = "claude" }),
+                            c.BostaCiz(an.AddSeconds(4), false, O(3, 9, true), KediHal.Yuru), c.BostaCiz(an.AddSeconds(16), false, O(61, 12, false), KediHal.Yuru), c.BostaCiz(an.AddSeconds(23), false, O(0, 34, false), KediHal.Ter),
+                            c.BostaCiz(an.AddSeconds(33), false, O(73, -5, false), KediHal.Dans), c.BostaCiz(an.AddSeconds(47.5), false, O(2, 22, true), KediHal.Uyku), c.BostaCiz(an.AddSeconds(38), false, null, KediHal.Yok) };
             const int k = 4, ara = 16;
-            using (var t = new Bitmap(3 * 128 * k + 4 * ara, 4 * 64 * k + 5 * ara))
+            using (var t = new Bitmap(3 * 128 * k + 4 * ara, l.Length / 3 * 64 * k + (l.Length / 3 + 1) * ara))
             {
                 using (var g = Graphics.FromImage(t)) g.Clear(Color.FromArgb(70, 70, 75));
                 for (int n = 0; n < l.Length; n++)

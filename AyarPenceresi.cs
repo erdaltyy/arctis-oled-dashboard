@@ -94,9 +94,9 @@ class AyarPenceresi : Form
 
     readonly Ayar ayar; readonly Action birak, geri;
     readonly float olcek; readonly Font normal, baslik, kucuk;
-    readonly Anahtar muzik, dalga, fps, bildirim, hava, cift, acilis; readonly bool acilisVar;
-    readonly TextBox ara, isim; readonly ComboBox yerler, kart, sade, kara;
-    readonly TusKutusu gecisTus, havaTus, korTus; readonly Label not; readonly Button araDugme;
+    readonly Anahtar muzik, kapak, dalga, fps, karne, bildirim, claude, pil, mik, hava, kedi, cift, acilis; readonly bool acilisVar;
+    readonly TextBox ara, isim, takvim; readonly ComboBox yerler, kart, sade, kara;
+    readonly TusKutusu gecisTus, havaTus, korTus; readonly Label not; readonly Button araDugme, takDugme;
     readonly Yer eskiYer;
 
     int S(double x) { return (int)Math.Round(x * olcek); }
@@ -118,15 +118,17 @@ class AyarPenceresi : Form
         AutoScaleMode = AutoScaleMode.None; Font = normal; BackColor = Renk.Zemin; ForeColor = Renk.Yazi;
         Text = Kurulum.Dil("Dock Ekranı ayarları", "Dashboard settings"); Icon = Uygulama.Simge();
         FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = MinimizeBox = false; StartPosition = FormStartPosition.CenterScreen; ShowInTaskbar = true;
-        ClientSize = new Size(S(720), S(508));
-        int L = 28, R = 380, W = 312;
+        ClientSize = new Size(S(1000), S(488));
+        int L = 28, O = 352, R = 676, W = 296;
 
         // ---- sol
         int y = 22;
         Baslik(Kurulum.Dil("EKRANLAR", "SCREENS"), L, y); y += 24;
         muzik = Ac(Kurulum.Dil("Çalan şarkı", "Now playing"), "muzik", L, y, W); y += 32;
+        kapak = Ac(Kurulum.Dil("Şarkı değişince albüm kapağı", "Album cover on song change"), "kapak", L, y, W); y += 32;
         dalga = Ac(Kurulum.Dil("Sese göre dalgalanan çubuk", "Equalizer"), "ekolayzir", L, y, W); y += 32;
         fps = Ac(Kurulum.Dil("Oyunda FPS", "FPS in games"), "fps", L, y, W); y += 32;
+        karne = Ac(Kurulum.Dil("Oyun bitince özet", "Summary after a game"), "oyun_karnesi", L, y, W); y += 32;
         if (!Kurulum.FpsIzni)
         {
             var izin = new LinkLabel { Text = Kurulum.Dil("FPS için bir kez izin gerekiyor. İzin ver…", "FPS needs a one-time permission. Allow…"), Font = kucuk, LinkColor = Renk.Vurgu, ActiveLinkColor = Renk.Yazi, AutoSize = true, Location = new Point(S(L), S(y - 4)) };
@@ -134,7 +136,14 @@ class AyarPenceresi : Form
             Controls.Add(izin); y += 20;
         }
         bildirim = Ac(Kurulum.Dil("Bildirim sayısı", "Notification count"), "bildirimler", L, y, W); y += 32;
-        hava = Ac(Kurulum.Dil("Saat başı hava durumu", "Hourly weather"), "hava", L, y, W); y += 44;
+        claude = Ac(Kurulum.Dil("Claude bildirim gönderince uyar", "Alert when Claude notifies"), "claude", L, y, W); y += 32;
+        pil = Ac(Kurulum.Dil("Kulaklık pili azalınca uyar", "Low headset battery alert"), "pil_uyari", L, y, W); y += 32;
+        mik = Ac(Kurulum.Dil("Mikrofon kapalı uyarısı", "Microphone muted alert"), "mikrofon", L, y, W); y += 32;
+        hava = Ac(Kurulum.Dil("Saat başı hava durumu", "Hourly weather"), "hava", L, y, W); y += 32;
+        kedi = Ac(Kurulum.Dil("Ekran koruyucuda kedi", "Cat on the screensaver"), "kedi", L, y, W);
+
+        // ---- orta
+        L = O; y = 22;
 
         Baslik(Kurulum.Dil("HAVA DURUMU KONUMU", "WEATHER LOCATION"), L, y); y += 26;
         ara = Kutu(new TextBox(), L, y, W - 80); ara.AccessibleName = Kurulum.Dil("Şehir ya da ilçe ara", "Search city");
@@ -145,10 +154,17 @@ class AyarPenceresi : Form
         yerler.Items.Add(new Yer { Ad = Kurulum.Dil("Konum yok", "No location"), En = "", Boy = "" });
         if (en != "" && boy != "") yerler.Items.Add(eskiYer = new Yer { Ad = a.Metin("hava_yer", en + " , " + boy), En = en, Boy = boy });
         yerler.SelectedIndex = yerler.Items.Count - 1;
-        Aciklama(Kurulum.Dil("Aradığın ad ve yaklaşık konum yalnızca Open-Meteo'ya gönderilir.", "The name you search and the approximate location are sent only to Open-Meteo."), L, y, W, 34); y += 46;
+        Aciklama(Kurulum.Dil("Aradığın ad ve yaklaşık konum yalnızca Open-Meteo'ya gönderilir.", "The name you search and the approximate location are sent only to Open-Meteo."), L, y, W, 34); y += 50;
+
+        Baslik(Kurulum.Dil("TAKVİM", "CALENDAR"), L, y); y += 26;
+        takvim = Kutu(new TextBox(), L, y, W - 80); takvim.UseSystemPasswordChar = true; takvim.Text = a.Metin("takvim", ""); takvim.AccessibleName = Kurulum.Dil("Takvim bağlantısı", "Calendar link");
+        takDugme = Dugme(Kurulum.Dil("Dene", "Test"), L + W - 72, y, 72, false); takDugme.Height = S(27); takDugme.Click += delegate { TakvimDene(); }; y += 34;
+        Aciklama(Kurulum.Dil("Takviminin gizli iCal bağlantısını yapıştır. Toplantıya 5 dakika kala geri sayım görünür. Bağlantı yalnızca bu bilgisayarda kalır.", "Paste your calendar's secret iCal link. A countdown appears 5 minutes before a meeting. The link stays on this PC."), L, y, W, 52); y += 66;
 
         Baslik(Kurulum.Dil("BAŞLANGIÇ", "STARTUP"), L, y); y += 22;
-        acilis = Ac(Kurulum.Dil("Windows açılınca başlat", "Start with Windows"), null, L, y, W); acilis.Checked = acilisVar = Kurulum.Baslangic;
+        acilis = Ac(Kurulum.Dil("Windows açılınca başlat", "Start with Windows"), null, L, y, W); acilis.Checked = acilisVar = Kurulum.Baslangic; y += 38;
+        Etiket(Kurulum.Dil("Açılıştaki isim", "Name at startup"), L, y, 130);
+        isim = Kutu(new TextBox(), L + W - 150, y, 150); isim.MaxLength = 24; isim.Text = a.Metin("isim", ""); isim.AccessibleName = Kurulum.Dil("Açılıştaki isim", "Name at startup");
 
         // ---- sag
         y = 22;
@@ -170,15 +186,12 @@ class AyarPenceresi : Form
         Baslik(Kurulum.Dil("OLED KORUMASI", "BURN-IN PROTECTION"), R, y); y += 26;
         sade = Dakika(Kurulum.Dil("Gezen saat, dokunulmazsa", "Drifting clock after"), new[] { 1, 2, 3, 5, 10 }, Math.Max(1, Math.Min(10, a.Sayi("sadelesme_dk", 3))), R, y, W); y += 34;
         kara = Dakika(Kurulum.Dil("Tamamen siyah", "Fully black after"), new[] { 5, 10, 15, 20, 30 }, Math.Max(1, Math.Min(30, a.Sayi("kararma_dk", 30))), R, y, W); y += 32;
-        Aciklama(Kurulum.Dil("Koruma her zaman açıktır, kapatılamaz.", "Protection is always on and cannot be turned off."), R, y, W, 18); y += 32;
-
-        Etiket(Kurulum.Dil("Açılıştaki isim", "Name at startup"), R, y, 130);
-        isim = Kutu(new TextBox(), R + W - 150, y, 150); isim.MaxLength = 24; isim.Text = a.Metin("isim", ""); isim.AccessibleName = Kurulum.Dil("Açılıştaki isim", "Name at startup");
+        Aciklama(Kurulum.Dil("Koruma her zaman açıktır, kapatılamaz.", "Protection is always on and cannot be turned off."), R, y, W, 34);
 
         // ---- alt
-        not = new Label { ForeColor = Renk.Vurgu, Font = kucuk, Location = new Point(S(L), S(462)), Size = new Size(S(400), S(20)), TextAlign = ContentAlignment.MiddleLeft }; Controls.Add(not);
-        var iptal = Dugme(Kurulum.Dil("Vazgeç", "Cancel"), 720 - 28 - 200, 456, 94, false); iptal.DialogResult = DialogResult.Cancel;
-        var tamam = Dugme(Kurulum.Dil("Kaydet", "Save"), 720 - 28 - 98, 456, 98, true); tamam.Click += delegate { Kaydet(); };
+        not = new Label { ForeColor = Renk.Vurgu, Font = kucuk, Location = new Point(S(28), S(442)), Size = new Size(S(720), S(20)), AutoEllipsis = true, UseMnemonic = false, TextAlign = ContentAlignment.MiddleLeft }; Controls.Add(not);
+        var iptal = Dugme(Kurulum.Dil("Vazgeç", "Cancel"), 1000 - 28 - 200, 436, 94, false); iptal.DialogResult = DialogResult.Cancel;
+        var tamam = Dugme(Kurulum.Dil("Kaydet", "Save"), 1000 - 28 - 98, 436, 98, true); tamam.Click += delegate { Kaydet(); };
         CancelButton = iptal;
         foreach (var t in new[] { gecisTus, havaTus, korTus }) { t.Uyar = s => not.Text = s; t.Enter += delegate { this.birak(); }; t.Leave += delegate { this.geri(); }; }
         Shown += delegate { ActiveControl = null; TopMost = true; TopMost = false; Activate(); };   // baska pencerenin arkasinda kalmasin
@@ -244,17 +257,38 @@ class AyarPenceresi : Form
             catch (InvalidOperationException) { }                         // pencere bu arada kapandi
         }) { IsBackground = true }.Start();
     }
+    void TakvimDene()
+    {
+        string s = takvim.Text.Trim(); if (!takDugme.Enabled) return;
+        if (!Takvim.Gecerli(s)) { not.Text = Kurulum.Dil("Bağlantı https:// ile başlamalı.", "The link must start with https://"); return; }
+        takDugme.Enabled = false; not.Text = Kurulum.Dil("Takvim okunuyor…", "Reading the calendar…");
+        new Thread(delegate()
+        {
+            string y;
+            try
+            {
+                var l = Takvim.Coz(Takvim.Indir(s), DateTime.UtcNow, 24 * 7); l.RemoveAll(x => x.Bas < DateTime.UtcNow);
+                y = l.Count == 0 ? Kurulum.Dil("Bağlandı. Bir hafta içinde etkinlik yok.", "Connected. No events within a week.")
+                    : Kurulum.Dil("Bağlandı. Sıradaki: ", "Connected. Next: ") + l[0].Bas.ToLocalTime().ToString("ddd HH:mm", new CultureInfo(Kurulum.Dil("tr-TR", "en-US"))) + "  " + l[0].Ad;
+            }
+            catch (Exception e) { Yol.Log("Takvim deneme: " + e.Message); y = Kurulum.Dil("Takvim okunamadı. Bağlantıyı kontrol et.", "Could not read the calendar. Check the link."); }
+            try { BeginInvoke((Action)delegate { takDugme.Enabled = true; not.Text = y; }); } catch (InvalidOperationException) { }
+        }) { IsBackground = true }.Start();
+    }
+
     static string Al(string s, string k) { var m = Regex.Match(s, "\"" + k + "\":\"((?:[^\"\\\\]|\\\\.)*)\""); return m.Success ? Regex.Unescape(m.Groups[1].Value).Replace("\r", " ").Replace("\n", " ") : ""; }
     // Iki basamak yaklasik 1 km demektir, hava durumu icin yeter
     static string Yuvarla(string s, string k) { return double.Parse(Regex.Match(s, "\"" + k + "\":(-?[0-9.]+)").Groups[1].Value, CultureInfo.InvariantCulture).ToString("0.00", CultureInfo.InvariantCulture); }
 
     void Kaydet()
     {
+        string tak = takvim.Text.Trim(); if (tak != "" && !Takvim.Gecerli(tak)) { not.Text = Kurulum.Dil("Takvim bağlantısı https:// ile başlamalı.", "The calendar link must start with https://"); return; }
         var kul = new List<string>();
         foreach (var t in new[] { gecisTus, havaTus, korTus })
             if (t.Enabled && t.Deger != "yok" && t.Deger != "") { if (kul.Contains(t.Deger.ToLowerInvariant())) { not.Text = Kurulum.Dil("Aynı tuş iki yerde kullanılıyor.", "The same key is used twice."); return; } kul.Add(t.Deger.ToLowerInvariant()); }
         var v = new List<KeyValuePair<string, string>>(); Action<string, string> E = (k, d) => v.Add(new KeyValuePair<string, string>(k, d)); Func<Anahtar, string> B = c => c.Checked ? "evet" : "hayir";
         E("muzik", B(muzik)); E("ekolayzir", B(dalga)); E("fps", B(fps)); E("bildirimler", B(bildirim)); E("hava", B(hava));
+        E("kapak", B(kapak)); E("oyun_karnesi", B(karne)); E("claude", B(claude)); E("pil_uyari", B(pil)); E("mikrofon", B(mik)); E("kedi", B(kedi)); E("takvim", tak);
         var yer = (Yer)yerler.SelectedItem; E("hava_enlem", yer.En); E("hava_boylam", yer.Boy); if (yer != eskiYer) E("hava_yer", yer.En == "" ? "" : yer.Ad);
         E("gecis_tusu", gecisTus.Deger); E("hava_tusu", havaTus.Deger); E("koruyucu_tusu", cift.Checked ? "2x" : korTus.Deger);
         E("ekran_karti", kart.SelectedIndex == 0 ? "" : kart.Text); E("sadelesme_dk", Sayi(sade)); E("kararma_dk", Sayi(kara)); E("isim", isim.Text.Trim());

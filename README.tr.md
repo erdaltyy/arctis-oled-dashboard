@@ -6,7 +6,7 @@ SteelSeries **Arctis Nova Pro Wireless** dock'unun küçük OLED ekranını kull
 
 ![Dock ekranında sırayla müzik, oyun, hava durumu ve ekran koruyucu](images/dock.png)
 
-*Dock 3D olarak modellenmiştir, ekranlar uygulamanın gerçek görüntüleridir. Bütün ekranlar büyük boy: [onizleme.png](onizleme.png)*
+*Dock 3D olarak modellenmiştir, ekranlar uygulamanın gerçek görüntüleridir. Bütün ekranlar büyük boy: [onizleme.tr.png](onizleme.tr.png)*
 
 ## Neler gösterir?
 
@@ -17,12 +17,23 @@ SteelSeries **Arctis Nova Pro Wireless** dock'unun küçük OLED ekranını kull
 - **Solda:** bildirim sayısı ve son uygulamanın ikonu (bildirim metni okunmaz)
 - **Saat başı 1 dakika:** hava durumu (konumunu seçersen)
 
+Gerektiğinde birkaç saniyeliğine:
+
+- **Şarkı değişince:** siyah beyaz albüm kapağı
+- **Kulaklığın pili azalınca:** uyarı ve yedek pilin dolu olup olmadığı
+- **Mikrofon kapanıp açılınca:** kısa bir bilgi; kapalıyken kulaklık simgesinin yerinde üstü çizili mikrofon durur
+- **Toplantıya 5 dakika kala:** adı ve geri sayım (takvimini eklersen)
+- **Oyun bitince:** oynama süresi, ortalama ve en düşük FPS (en yavaş %1 sayılmaz). Aşağıdaki FPS iznini ister
+- **Claude masaüstü uygulaması bildirim gönderince:** "Claude seni bekliyor"
+
+Hepsi tek tek kapatılabilir. Hava tuşuna basınca erken kapanırlar.
+
 ## OLED koruması
 
 Ekran yanmasın diye koruma her zaman açıktır, kapatılamaz:
 
-- 3 dakika dokunulmazsa yalnızca yavaşça gezinen bir saat kalır.
-- 30 dakika sonra ekran tamamen kararır. Bilgisayar kilitlenince hemen kararır.
+- 3 dakika dokunulmazsa yalnızca yavaşça gezinen bir saat ve üstünde yürüyen küçük bir kedi kalır. Kedi müzikte dans eder, işlemci yorulunca terler, gece uyur. Uyarılar birkaç saniyeliğine saatin yerine geçebilir.
+- 30 dakika sonra ekran tamamen kararır. Bilgisayar kilitlenince hemen kararır. Uyarılar siyah ekranı hiçbir zaman açmaz.
 - Saat ile simgeler her yarım saatte bir yer değiştirir.
 
 ## Kurulum
@@ -43,6 +54,12 @@ Saatin yanındaki tepsi simgesine çift tıkla ya da Başlat menüsünde Arctis 
 ![Ayar penceresi](images/ayarlar.png)
 
 Hava durumu için şehrini ya da ilçeni arayıp listeden seç.
+
+### Takvim
+
+Takviminin gizli iCal bağlantısını ayarlara yapıştırıp **Dene**'ye bas. Google Takvim'de bunu web sitesinde **Ayarlar > takvimin > Takvimi entegre et > iCal biçiminde gizli adres** altında bulursun. Outlook ve iCloud da takvimi yayımlayınca ya da paylaşınca benzer bir bağlantı verir.
+
+Bu bağlantıya sahip olan herkes takvimini okuyabilir, kimseyle paylaşma. Uygulama onu yalnızca bilgisayarındaki `ayarlar.ini` dosyasında tutar; bağlantıyı ve etkinlik adlarını kayda yazmaz. Tüm gün süren etkinlikler gösterilmez.
 
 ### Oyunda FPS
 
@@ -75,12 +92,13 @@ Hepsi ayarlardan değiştirilebilir.
 - Ses tekerleğini çevirince dock kısa süre kendi ses panelini gösterir.
 - Dock'un kendi menüsü çalışmaya devam eder: tekerleği basılı tut.
 - FPS yalnızca tam ekran ya da çerçevesiz oyunlarda görünür.
-- İnternete yalnızca hava durumu için bağlanır ([Open-Meteo](https://open-meteo.com)) ve yalnızca aradığın şehir adını ve seçtiğin yaklaşık konumu gönderir.
+- İnternete yalnızca hava durumu ve takvimin için bağlanır. [Open-Meteo](https://open-meteo.com)'ya yalnızca aradığın şehir adı ve seçtiğin yaklaşık konum gider. Takvim eklersen kendi sunucusundan 5 dakikada bir okunur.
+- Claude uyarısı için bildirimi gönderen uygulamanın adına bakılır, metin okunmaz.
 - Tek bir dock ve bilgisayarda denendi. Kullanmak kendi sorumluluğundadır.
 
 ## Sorun mu var?
 
-[Issue aç](https://github.com/erdaltyy/arctis-oled-dashboard/issues/new/choose) ve şunları ekle: ne olduğu, ekran kartının modeli, Windows sürümün ve kullanıcı klasöründeki `DockEkrani\dock.log` dosyası. Kayıtta şarkı adı ya da bildirim metni yoktur, ama oynadığın oyunun adı ve hava derecesi bulunur; paylaşmadan önce göz at.
+[Issue aç](https://github.com/erdaltyy/arctis-oled-dashboard/issues/new/choose) ve şunları ekle: ne olduğu, ekran kartının modeli, Windows sürümün ve kullanıcı klasöründeki `DockEkrani\dock.log` dosyası. Kayıtta şarkı adı ya da bildirim metni yoktur, ama oynadığın oyunun adı ve hava derecesi bulunur; paylaşmadan önce göz at. `ayarlar.ini` dosyasını paylaşma, içinde takvim bağlantın olabilir.
 
 ## Kaldırma
 

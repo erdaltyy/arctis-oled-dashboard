@@ -8,7 +8,7 @@ $md = "$env:WINDIR\System32\WinMetadata"
   "/resource:$PSScriptRoot\simge.ico,simge.ico" "/win32icon:$PSScriptRoot\simge.ico" `
   /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
   "/r:$fw\System.Runtime.dll" "/r:$fw\System.Runtime.WindowsRuntime.dll" "/r:$fw\System.Runtime.InteropServices.WindowsRuntime.dll" `
-  "/r:$md\Windows.Foundation.winmd" "/r:$md\Windows.Media.winmd" "/r:$md\Windows.UI.winmd" "/r:$md\Windows.ApplicationModel.winmd" `
-  "$PSScriptRoot\DockEkran.cs" "$PSScriptRoot\AyarPenceresi.cs"
+  "/r:$md\Windows.Foundation.winmd" "/r:$md\Windows.Media.winmd" "/r:$md\Windows.UI.winmd" "/r:$md\Windows.ApplicationModel.winmd" "/r:$md\Windows.Storage.winmd" `
+  "$PSScriptRoot\DockEkran.cs" "$PSScriptRoot\AyarPenceresi.cs" "$PSScriptRoot\Ekler.cs" "$PSScriptRoot\Takvim.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Derleme basarisiz' }
 'Derlendi: DockEkran.exe'
