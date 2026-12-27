@@ -1,8 +1,11 @@
 # Builds ArctisOledDashboard.exe and the portable version with the C# compiler that ships with Windows
+param([switch]$Store)   # -Store: only the program for the Store package, see build-store.ps1
 $ErrorActionPreference = 'Stop'
 $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
 $md = "$env:WINDIR\System32\WinMetadata"
-foreach ($x in @('ArctisOledDashboard', '/define:INSTALL'), @('ArctisOledDashboard-Portable', '/define:PORTABLE')) {
+$all = @('ArctisOledDashboard', '/define:INSTALL'), @('ArctisOledDashboard-Portable', '/define:PORTABLE')
+if ($Store) { $all = , @('ArctisOledDashboard-Store', '/define:STORE') }
+foreach ($x in $all) {
 & "$fw\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ $x[1] `
   "/out:$PSScriptRoot\$($x[0]).exe" `
   "/resource:$PSScriptRoot\ArctisOledDashboard.ini,ArctisOledDashboard.ini" `

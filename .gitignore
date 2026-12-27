@@ -1,3 +1,4 @@
 *.exe
 dock.log
 logo.png
+store/out/

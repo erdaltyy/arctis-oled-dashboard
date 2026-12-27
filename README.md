@@ -40,7 +40,7 @@ Protection is always on and cannot be turned off:
 
 ## Installation
 
-You need Windows 11 and an Arctis Nova Pro Wireless base station connected by USB.
+You need Windows 11 and an Arctis Nova Pro Wireless base station connected by USB. SteelSeries GG is not required.
 
 1. Download **[ArctisOledDashboard.exe](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest/download/ArctisOledDashboard.exe)**.
 2. Double-click it and choose **Yes**.

@@ -40,7 +40,7 @@ Ekran yanmasın diye koruma her zaman açıktır, kapatılamaz:
 
 ## Kurulum
 
-Gerekenler: Windows 11 ve USB ile bağlı Arctis Nova Pro Wireless dock.
+Gerekenler: Windows 11 ve USB ile bağlı Arctis Nova Pro Wireless dock. SteelSeries GG zorunlu değildir.
 
 1. **[ArctisOledDashboard.exe](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest/download/ArctisOledDashboard.exe)** dosyasını indir.
 2. Çift tıkla ve **Evet** de.
