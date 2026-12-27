@@ -4,9 +4,9 @@
 
 SteelSeries **Arctis Nova Pro Wireless** dock'unun küçük OLED ekranını kullanışlı hale getiren Windows uygulaması.
 
-![Dock ekranında sırayla müzik, oyun, hava durumu ve ekran koruyucu](images/dock.png)
+![Dock ekranında sırayla müzik, albüm kapağı, oyun, toplantı, uyarılar, hava durumu ve ekran koruyucu](images/dock.tr.png)
 
-*Dock 3D olarak modellenmiştir, ekranlar uygulamanın gerçek görüntüleridir. Bütün ekranlar büyük boy: [onizleme.tr.png](onizleme.tr.png)*
+*Dock 3D olarak modellenmiştir, ekranlar uygulamanın gerçek görüntüleridir.*
 
 ## Neler gösterir?
 
@@ -28,6 +28,8 @@ Gerektiğinde birkaç saniyeliğine:
 
 Hepsi tek tek kapatılabilir. Hava tuşuna basınca erken kapanırlar.
 
+![Bütün ekranlar ve adları](images/screens.tr.png)
+
 ## OLED koruması
 
 Ekran yanmasın diye koruma her zaman açıktır, kapatılamaz:
@@ -43,15 +45,29 @@ Gerekenler: Windows 11 ve USB ile bağlı Arctis Nova Pro Wireless dock.
 1. **[ArctisOledDashboard.exe](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest/download/ArctisOledDashboard.exe)** dosyasını indir.
 2. Çift tıkla ve **Evet** de.
 
-Kullanıcı klasöründeki `DockEkrani` klasörüne kurulur, hemen açılır ve her oturum açılışında kendiliğinden başlar. Bunu ayarlardan ya da Windows'ta **Ayarlar > Uygulamalar > Başlangıç** listesinden kapatabilirsin. Yönetici izni gerekmez. Güncellemek için yeni sürümü indirip aynısını yap, ayarların korunur.
+Kullanıcı klasöründeki `ArctisOledDashboard` klasörüne kurulur, hemen açılır ve her oturum açılışında kendiliğinden başlar. Bunu ayarlardan ya da Windows'ta **Ayarlar > Uygulamalar > Başlangıç** listesinden kapatabilirsin. Yönetici izni gerekmez. Güncellemek için yeni sürümü indirip aynısını yap, ayarların korunur.
 
-**Windows "bilinmeyen yayımcı" uyarısı gösterebilir**, çünkü dosya imzalı değil. İndirilen dosyaya güvenmek istemezsen kendin derleyebilirsin (aşağıda).
+### Portable sürüm
+
+Kurmak istemezsen **[ArctisOledDashboard-Portable.exe](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest/download/ArctisOledDashboard-Portable.exe)** dosyasını indir, kendine ait bir klasöre koy ve çift tıkla. Ayarlarını ve kaydını o klasörde tutar, ayarlardan açmadıkça Windows'la birlikte başlamaz. Kaldırmak için bu seçeneği açtıysan kapat, uygulamadan çık ve klasörü sil.
+
+### Windows uyarı gösterirse
+
+SmartScreen dosyayı ilk açışında durdurabilir. Dosya imzalı değil ve henüz az kişi indirdi, bu yüzden Windows onu tanımıyor. Uyarı her yeni sürümde yeniden çıkabilir.
+
+Dosyayı bu sayfadan indirdiysen **Ek bilgi > Yine de çalıştır** seçebilirsin; yazılar biraz farklı olabilir. Önce dosyayı doğrulamak istersen SHA-256 değerini [sürüm sayfasında](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest) dosyanın yanında yazanla karşılaştır:
+
+```powershell
+Get-FileHash .\ArctisOledDashboard.exe
+```
+
+Virüs programın belirli bir tehdit adı söylüyorsa dosyayı çalıştırma ve [issue aç](https://github.com/erdaltyy/arctis-oled-dashboard/issues/new/choose). Uygulamayı kendin de derleyebilirsin (aşağıda).
 
 ## Ayarlar
 
 Saatin yanındaki tepsi simgesine çift tıkla ya da Başlat menüsünde Arctis yaz. Windows simgeyi **^** okunun arkasına gizleyebilir; oradan görev çubuğuna sürüklersen hep görünür.
 
-![Ayar penceresi](images/ayarlar.png)
+![Ayar penceresi](images/settings.tr.png)
 
 Hava durumu için şehrini ya da ilçeni arayıp listeden seç.
 
@@ -59,7 +75,7 @@ Hava durumu için şehrini ya da ilçeni arayıp listeden seç.
 
 Takviminin gizli iCal bağlantısını ayarlara yapıştırıp **Dene**'ye bas. Google Takvim'de bunu web sitesinde **Ayarlar > takvimin > Takvimi entegre et > iCal biçiminde gizli adres** altında bulursun. Outlook ve iCloud da takvimi yayımlayınca ya da paylaşınca benzer bir bağlantı verir.
 
-Bu bağlantıya sahip olan herkes takvimini okuyabilir, kimseyle paylaşma. Uygulama onu yalnızca bilgisayarındaki `ayarlar.ini` dosyasında tutar; bağlantıyı ve etkinlik adlarını kayda yazmaz. Tüm gün süren etkinlikler gösterilmez.
+Bu bağlantıya sahip olan herkes takvimini okuyabilir, kimseyle paylaşma. Uygulama onu yalnızca bilgisayarındaki `ArctisOledDashboard.ini` dosyasında tutar; bağlantıyı ve etkinlik adlarını kayda yazmaz. Tüm gün süren etkinlikler gösterilmez.
 
 ### Oyunda FPS
 
@@ -98,21 +114,21 @@ Hepsi ayarlardan değiştirilebilir.
 
 ## Sorun mu var?
 
-[Issue aç](https://github.com/erdaltyy/arctis-oled-dashboard/issues/new/choose) ve şunları ekle: ne olduğu, ekran kartının modeli, Windows sürümün ve kullanıcı klasöründeki `DockEkrani\dock.log` dosyası. Kayıtta şarkı adı ya da bildirim metni yoktur, ama oynadığın oyunun adı ve hava derecesi bulunur; paylaşmadan önce göz at. `ayarlar.ini` dosyasını paylaşma, içinde takvim bağlantın olabilir.
+[Issue aç](https://github.com/erdaltyy/arctis-oled-dashboard/issues/new/choose) ve şunları ekle: ne olduğu, ekran kartının modeli, Windows sürümün ve kullanıcı klasöründeki `ArctisOledDashboard\dock.log` dosyası (portable sürümde uygulamanın yanındaki `dock.log`). Kayıtta şarkı adı ya da bildirim metni yoktur, ama oynadığın oyunun adı ve hava derecesi bulunur; paylaşmadan önce göz at. `ArctisOledDashboard.ini` dosyasını paylaşma, içinde takvim bağlantın olabilir.
 
 ## Kaldırma
 
-Tepsi simgesine sağ tıkla ve **Kaldır…** seç ya da Windows'ta **Ayarlar > Uygulamalar > Yüklü uygulamalar** listesinden kaldır. Ayarların, sen silene kadar `DockEkrani` klasöründe kalır.
+Tepsi simgesine sağ tıkla ve **Kaldır…** seç ya da Windows'ta **Ayarlar > Uygulamalar > Yüklü uygulamalar** listesinden kaldır. Ayarların, sen silene kadar `ArctisOledDashboard` klasöründe kalır.
 
 ## Kendin derlemek istersen
 
 Ek program gerekmez, Windows'un kendi derleyicisi kullanılır. **Code > Download ZIP** ile indirip çıkar, klasörde PowerShell aç ve çalıştır:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\derle.ps1
+powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Sonra `DockEkran.exe` dosyasına çift tıkla ya da soru sormadan kurmak için `kur.ps1` çalıştır.
+Normal ve portable sürüm birlikte oluşur. Soru sormadan kurmak için `install.ps1` çalıştır.
 
 ---
 

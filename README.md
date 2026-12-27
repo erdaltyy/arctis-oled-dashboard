@@ -4,9 +4,9 @@ English | [Türkçe](README.tr.md)
 
 A small Windows tray app that turns the OLED screen on the SteelSeries **Arctis Nova Pro Wireless** base station into a useful dashboard. The screen, menu and settings are in English or Turkish, following Windows. The settings file and the code comments are in Turkish.
 
-![The base station cycling through the music, game, weather and screensaver screens](images/dock.png)
+![The base station cycling through the music, album cover, game, meeting, alert, weather and screensaver screens](images/dock.png)
 
-*3D render of the base station with real frames from the app. All screens at full size: [onizleme.png](onizleme.png)*
+*3D render of the base station with real frames from the app.*
 
 ## What it shows
 
@@ -28,6 +28,8 @@ And for a few seconds, when it matters:
 
 Every one of them can be turned off. The weather key dismisses them early.
 
+![All screens with their names](images/screens.png)
+
 ## Burn-in protection
 
 Protection is always on and cannot be turned off:
@@ -43,9 +45,23 @@ You need Windows 11 and an Arctis Nova Pro Wireless base station connected by US
 1. Download **[ArctisOledDashboard.exe](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest/download/ArctisOledDashboard.exe)**.
 2. Double-click it and choose **Yes**.
 
-It installs to `DockEkrani` in your user folder, starts right away and at every sign-in. You can turn that off in the settings or in Windows under **Settings > Apps > Startup**. No administrator rights are needed. To update, download the new version and do the same; your settings are kept.
+It installs to `ArctisOledDashboard` in your user folder, starts right away and at every sign-in. You can turn that off in the settings or in Windows under **Settings > Apps > Startup**. No administrator rights are needed. To update, download the new version and do the same; your settings are kept.
 
-**Windows may warn you** about an unknown publisher, because the file is not signed. If you would rather not trust a downloaded file, build it yourself (below).
+### Portable version
+
+If you do not want to install anything, download **[ArctisOledDashboard-Portable.exe](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest/download/ArctisOledDashboard-Portable.exe)**, put it in a folder of its own and double-click it. It keeps its settings and log in that folder and does not start with Windows unless you turn that on in the settings. To remove it, turn that option off if you used it, exit the app and delete the folder.
+
+### Windows shows a warning
+
+SmartScreen may stop the file the first time you open it. The file is not signed and few people have downloaded it yet, so Windows does not know it. The warning can come back with each new version.
+
+If you downloaded the file from this page, you can choose **More info > Run anyway**; the wording may differ. To check the file first, compare its SHA-256 with the one shown next to it on the [release page](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest):
+
+```powershell
+Get-FileHash .\ArctisOledDashboard.exe
+```
+
+If your antivirus names a specific threat, do not run the file and [open an issue](https://github.com/erdaltyy/arctis-oled-dashboard/issues/new/choose). You can also build the app yourself (below).
 
 ## Settings
 
@@ -59,7 +75,7 @@ For the weather, search for your city and pick it from the list.
 
 Paste your calendar's secret iCal link into the settings and press **Test**. In Google Calendar you find it on the web under **Settings > your calendar > Integrate calendar > Secret address in iCal format**. Outlook and iCloud offer similar links when you publish or share a calendar.
 
-Anyone who has this link can read your calendar, so do not share it. The app stores it only in `ayarlar.ini` on your PC and never writes the link or event names to the log. All-day events are ignored.
+Anyone who has this link can read your calendar, so do not share it. The app stores it only in `ArctisOledDashboard.ini` on your PC and never writes the link or event names to the log. All-day events are ignored.
 
 ### FPS in games
 
@@ -98,21 +114,21 @@ All of them can be changed in the settings.
 
 ## Something wrong?
 
-[Open an issue](https://github.com/erdaltyy/arctis-oled-dashboard/issues/new/choose) and include what happened, your graphics card, your Windows version and the file `DockEkrani\dock.log` from your user folder. Never share `ayarlar.ini`: it may contain your calendar link. The log has no song titles or notification text, but it does contain the names of games you played and the local temperature, so look through it before sharing.
+[Open an issue](https://github.com/erdaltyy/arctis-oled-dashboard/issues/new/choose) and include what happened, your graphics card, your Windows version and the file `ArctisOledDashboard\dock.log` from your user folder (portable version: `dock.log` next to the app). Never share `ArctisOledDashboard.ini`: it may contain your calendar link. The log has no song titles or notification text, but it does contain the names of games you played and the local temperature, so look through it before sharing.
 
 ## Uninstalling
 
-Right-click the tray icon and choose **Uninstall…**, or use **Settings > Apps > Installed apps** in Windows. Your settings stay in the `DockEkrani` folder until you delete it.
+Right-click the tray icon and choose **Uninstall…**, or use **Settings > Apps > Installed apps** in Windows. Your settings stay in the `ArctisOledDashboard` folder until you delete it.
 
 ## Building it yourself
 
 Nothing has to be installed; the compiler that comes with Windows is used. Choose **Code > Download ZIP**, extract it, open PowerShell in that folder and run:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\derle.ps1
+powershell -ExecutionPolicy Bypass -File .\build.ps1
 ```
 
-Then double-click `DockEkran.exe`, or run `kur.ps1` to install without questions.
+This creates both the normal and the portable version. Run `install.ps1` to install without questions.
 
 ---
 

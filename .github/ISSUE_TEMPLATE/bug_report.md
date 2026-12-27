@@ -10,4 +10,4 @@ about: Something does not work / Bir şey çalışmıyor
 
 **Windows version / Windows sürümü:**
 
-**Log / Kayıt:** attach `DockEkrani\dock.log` from your user folder. It contains the names of games you played and the local temperature, so check it first. / Kullanıcı klasöründeki `DockEkrani\dock.log` dosyasını ekle. İçinde oynadığın oyunların adı ve hava derecesi bulunur, önce göz at.
+**Log / Kayıt:** attach `ArctisOledDashboard\dock.log` from your user folder. It contains the names of games you played and the local temperature, so check it first. / Kullanıcı klasöründeki `ArctisOledDashboard\dock.log` dosyasını ekle. İçinde oynadığın oyunların adı ve hava derecesi bulunur, önce göz at.

@@ -1,4 +1,4 @@
-// Tepsiden acilan ayar penceresi. Secilenler ayarlar.ini'ye yazilir, dosyadaki aciklamalar korunur.
+// Tepsiden acilan ayar penceresi. Secilenler ArctisOledDashboard.ini'ye yazilir, dosyadaki aciklamalar korunur.
 using System;
 using System.Collections.Generic;
 using System.Drawing;

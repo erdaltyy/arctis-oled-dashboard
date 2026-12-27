@@ -1,5 +1,5 @@
 // Arctis Nova Pro dock (Base Station) OLED ekrani icin kucuk tepsi uygulamasi.
-// Windows'un kendi C# derleyicisiyle derlenir (derle.ps1), ek kutuphane gerekmez.
+// Windows'un kendi C# derleyicisiyle derlenir (build.ps1), ek kutuphane gerekmez.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -30,14 +30,15 @@ using Windows.UI.Notifications.Management;
 [assembly: AssemblyProduct("Arctis OLED Dashboard")]
 [assembly: AssemblyDescription("https://github.com/erdaltyy/arctis-oled-dashboard")]
 [assembly: AssemblyCopyright("MIT License")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 [assembly: AssemblyCompany("Kodpen")]
 
 enum Sayfa { Sistem, Logo, Muzik, Hava, Kapak, Uyari, Toplanti, Karne }
 
 static class Yol
 {
+    public const string AYAR = "ArctisOledDashboard.ini";
     public static readonly string Klasor = AppDomain.CurrentDomain.BaseDirectory;
     public static string Dosya(string ad) { return Path.Combine(Klasor, ad); }
     static readonly object kilit = new object();
@@ -59,7 +60,7 @@ static class Yol
 class Ayar
 {
     readonly Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-    public static Ayar Oku() { return Oku(Yol.Dosya("ayarlar.ini")); }
+    public static Ayar Oku() { return Oku(Yol.Dosya(Yol.AYAR)); }
     public static Ayar Oku(string f)
     {
         var a = new Ayar();
@@ -76,7 +77,7 @@ class Ayar
     // Yalnizca verilen satirlari degistirir; aciklamalar ve diger satirlar kalir. Dosyada olmayan ayar, "# ad =" orneginin altina ya da sona eklenir.
     public static void Yaz(List<KeyValuePair<string, string>> yeni)
     {
-        string f = Yol.Dosya("ayarlar.ini");
+        string f = Yol.Dosya(Yol.AYAR);
         var l = new List<string>(File.Exists(f) ? File.ReadAllLines(f, Encoding.UTF8) : new string[0]);
         foreach (var x in yeni)
         {
@@ -125,7 +126,7 @@ class Sistem
     [DllImport("gdi32.dll")] static extern int D3DKMTCloseAdapter(ref KAPAT c);
 
     IntPtr sorgu, cCpu, cGpu;
-    volatile string istenen;                          // ayarlar.ini ekran_karti: adin bir parcasi, bos ise otomatik
+    volatile string istenen;                          // ayar dosyasi, ekran_karti: adin bir parcasi, bos ise otomatik
     readonly Dictionary<string, string> kart = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);   // luid -> ad
     readonly HashSet<string> yok = new HashSet<string>(StringComparer.OrdinalIgnoreCase);                          // yazilimsal ya da secilmeyen
     DateTime tarama = DateTime.MinValue; string kartYazi = "";
@@ -1496,11 +1497,11 @@ class Uygulama : ApplicationContext
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(Kurulum.Dil("Ayarlar…", "Settings…"), null, delegate { AyarAc(); });
         var dosya = new ToolStripMenuItem(Kurulum.Dil("Ayar dosyası", "Settings file")); m.Items.Add(dosya);
-        dosya.DropDownItems.Add(Kurulum.Dil("Not Defteri'nde aç", "Open in Notepad"), null, delegate { try { Process.Start("notepad.exe", "\"" + Yol.Dosya("ayarlar.ini") + "\""); } catch { } });
+        dosya.DropDownItems.Add(Kurulum.Dil("Not Defteri'nde aç", "Open in Notepad"), null, delegate { try { Process.Start("notepad.exe", "\"" + Yol.Dosya(Yol.AYAR) + "\""); } catch { } });
         dosya.DropDownItems.Add(Kurulum.Dil("Yeniden yükle", "Reload"), null, delegate { AyarYukle(); });
         tepsi.DoubleClick += delegate { AyarAc(); };
         if (!Kurulum.FpsIzni) m.Items.Add(Kurulum.Dil("Oyunda FPS göster (izin ver)…", "Show FPS in games (allow)…"), null, delegate { new Thread(Kurulum.FpsIzniIste) { IsBackground = true }.Start(); });
-        m.Items.Add(Kurulum.Dil("Kaldır…", "Uninstall…"), null, delegate { if (Kurulum.Kaldir(false)) Kapat(); });
+        m.Items.Add(Kurulum.Dil("Kaldır…", "Uninstall…"), null, delegate { if (Kurulum.Kaldir(false)) Kapat(); }).Visible = !Kurulum.Tasinir;
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(Kurulum.Dil("Çıkış", "Exit"), null, delegate { Kapat(); });
         tepsi.ContextMenuStrip = m;
@@ -1692,7 +1693,7 @@ class Uygulama : ApplicationContext
 
     public static Icon Simge()
     {
-        using (var k = Assembly.GetExecutingAssembly().GetManifestResourceStream("simge.ico")) return new Icon(k, SystemInformation.SmallIconSize);
+        using (var k = Assembly.GetExecutingAssembly().GetManifestResourceStream("icon.ico")) return new Icon(k, SystemInformation.SmallIconSize);
     }
 
     DateTime muzikSon = DateTime.MinValue;
@@ -1808,20 +1809,50 @@ class Uygulama : ApplicationContext
 static class Kurulum
 {
     const string GOREV = "Dock Ekrani", BASLIK = "Arctis OLED Dashboard", RUN = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    public static readonly string Hedef = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "DockEkrani");
+    public static readonly string Hedef = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "ArctisOledDashboard");
+    // Tasinir (portable) surum kurulmaz: bulundugu klasorde calisir, ayarlarini orada tutar, yuklu uygulamalara yazilmaz
+#if PORTABLE
+    public static readonly bool Tasinir = true;
+#else
+    public static readonly bool Tasinir = false;
+#endif
     static readonly bool TR = (Environment.GetEnvironmentVariable("DOCK_DIL") ?? CultureInfo.CurrentUICulture.TwoLetterISOLanguageName) == "tr";
     public static string Dil(string tr, string en) { return TR ? tr : en; }
 
     static bool Ayni(string a, string b) { return string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase); }
     // Yaninda ayar dosyasi olmayan ve kurulu yerinde durmayan exe: yeni indirilmis demektir
-    public static bool Gerekli { get { return !Ayni(Yol.Klasor, Hedef) && !File.Exists(Yol.Dosya("ayarlar.ini")); } }
+    public static bool Gerekli { get { return !Tasinir && !Ayni(Yol.Klasor, Hedef) && !File.Exists(Yol.Dosya(Yol.AYAR)); } }
 
     public static void AyarYaz(string klasor)
     {
-        string f = Path.Combine(klasor, "ayarlar.ini");
+        string f = Path.Combine(klasor, Yol.AYAR);
         if (File.Exists(f)) return;                                // kullanicinin ayarlarina dokunma
-        using (var k = Assembly.GetExecutingAssembly().GetManifestResourceStream("ayarlar.ini"))
+        using (var k = Assembly.GetExecutingAssembly().GetManifestResourceStream(Yol.AYAR))
         using (var c = new FileStream(f, FileMode.CreateNew)) k.CopyTo(c);
+    }
+
+    // 1.1.0'a kadar klasor DockEkrani, dosyalar DockEkran.exe ve ayarlar.ini idi. Ayarlar ve logo yeni klasore tasinir.
+    // Eski klasorden yalnizca uygulamanin kendi dosyalari silinir; icinde baska bir sey varsa klasor kalir.
+    static void EskiAyarTasi(string eski, string hedef)
+    {
+        foreach (var x in new[] { new[] { "ayarlar.ini", Yol.AYAR }, new[] { "logo.png", "logo.png" } })
+        {
+            string a = Path.Combine(eski, x[0]), b = Path.Combine(hedef, x[1]);
+            if (File.Exists(a) && !File.Exists(b)) File.Copy(a, b);
+        }
+    }
+    static void EskiSil(string eski)
+    {
+        if (!File.Exists(Path.Combine(eski, "DockEkran.exe"))) return;
+        try
+        {
+            foreach (string ad in new[] { "DockEkran.exe", "ayarlar.ini", "logo.png", "dock.log" })
+                for (int i = 0; ; i++)                             // kapanmakta olan bekci exe'yi kisa sure kilitler
+                    try { File.Delete(Path.Combine(eski, ad)); break; }
+                    catch (Exception) { if (i > 40) throw; Thread.Sleep(250); }
+            if (Directory.GetFileSystemEntries(eski).Length == 0) Directory.Delete(eski);
+        }
+        catch (Exception e) { Yol.Log("Eski klasor: " + e.Message); }
     }
 
     static int Calistir(string exe, string arg)
@@ -1834,7 +1865,7 @@ static class Kurulum
     // Gorev Zamanlayici: baslangic klasorundeki programlar gibi sirada beklemez, oturum acilinca hemen baslar
     static bool GorevKur(string exe, string klasor)
     {
-        string sid = WindowsIdentity.GetCurrent().User.Value, f = Path.Combine(Path.GetTempPath(), "DockEkrani-gorev.xml");
+        string sid = WindowsIdentity.GetCurrent().User.Value, f = Path.Combine(Path.GetTempPath(), "ArctisOledDashboard-task.xml");
         string xml = "<?xml version=\"1.0\" encoding=\"UTF-16\"?><Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">" +
             "<Triggers><LogonTrigger><UserId>" + sid + "</UserId></LogonTrigger></Triggers>" +
             "<Principals><Principal id=\"A\"><UserId>" + sid + "</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>" +
@@ -1851,7 +1882,7 @@ static class Kurulum
     static object KayitOku(string yol, string ad) { using (var k = Registry.CurrentUser.OpenSubKey(yol)) return k == null ? null : k.GetValue(ad); }
     static void KayitSil(string yol, string ad) { using (var k = Registry.CurrentUser.OpenSubKey(yol, true)) if (k != null) k.DeleteValue(ad, false); }
     public static bool ListedenKapali { get { try { var b = KayitOku(ONAY, BASLIK) as byte[]; return b != null && b.Length > 0 && (b[0] & 1) == 1; } catch { return false; } } }
-    public static bool Baslangic { get { try { return KayitOku(RUN, BASLIK) != null && !ListedenKapali; } catch { return false; } } }
+    public static bool Baslangic { get { try { var k = KayitOku(RUN, BASLIK) as string; return k != null && !ListedenKapali && (!Tasinir || k.IndexOf(Application.ExecutablePath, StringComparison.OrdinalIgnoreCase) >= 0); } catch { return false; } } }
 
     // secimiKoru: guncellemede Windows listesinden kapatilmis baslangici yeniden acma
     public static bool BaslangicAyarla(bool ac, string exe, string klasor, bool secimiKoru)
@@ -1898,7 +1929,7 @@ static class Kurulum
 
     public static int Kur(bool sessiz, string hedef)
     {
-        string exe = Path.Combine(hedef, "DockEkran.exe"); bool var = File.Exists(exe);
+        string exe = Path.Combine(hedef, "ArctisOledDashboard.exe"), eski = Path.Combine(Path.GetDirectoryName(hedef.TrimEnd('\\')) ?? hedef, "DockEkrani"); bool var = File.Exists(exe) || File.Exists(Path.Combine(eski, "DockEkran.exe"));
         if (!sessiz && MessageBox.Show(var
             ? Dil("Dock Ekranı zaten kurulu. Bu sürümle güncellensin mi?\n\nAyarların korunur.", "The dashboard is already installed. Update it to this version?\n\nYour settings are kept.")
             : Dil("Dock Ekranı kurulsun mu?\n\nKullanıcı klasörüne kurulur ve oturum açınca kendiliğinden başlar. Yönetici izni gerekmez.\n\nGereken: USB ile bağlı Arctis Nova Pro Wireless dock.", "Install the dashboard?\n\nIt is installed to your user folder and starts when you sign in. No administrator rights needed.\n\nRequires an Arctis Nova Pro Wireless base station connected by USB."),
@@ -1914,11 +1945,13 @@ static class Kurulum
                     catch (IOException) { if (i > 60) throw; Thread.Sleep(250); }
             for (int i = 0; i < 40 && !Program.Bos(); i++) Thread.Sleep(250);
             Program.KapatIste.Reset();
+            EskiAyarTasi(eski, hedef);
             AyarYaz(hedef);
-            BaslangicAyarla(Ayar.Oku(Path.Combine(hedef, "ayarlar.ini")).Acik("baslangic", true), exe, hedef, true);   // kullanici kapattiysa guncelleme yeniden acmaz
+            BaslangicAyarla(Ayar.Oku(Path.Combine(hedef, Yol.AYAR)).Acik("baslangic", true), exe, hedef, true);   // kullanici kapattiysa guncelleme yeniden acmaz
             if (File.Exists(EskiKisayol)) File.Delete(EskiKisayol);
             BaslatEkle(exe, hedef);
             ListeyeYaz(exe, hedef);
+            EskiSil(eski);
             Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = hedef });
         }
         catch (Exception e)
@@ -2016,8 +2049,8 @@ static class Program
     {
         if (a.Length > 0 && a[0] == "--oturum" && Kurulum.ListedenKapali) return 0;
         if (a.Length > 1 && a[0] == "--fps-izni") return Kurulum.GrubaEkle(a[1]);
-        if (a.Length > 0 && a[0] == "--kaldir") { Application.EnableVisualStyles(); if (Kurulum.Kaldir(Array.IndexOf(a, "--sessiz") > 0)) KapatIste.Set(); return 0; }
-        if (a.Length > 0 && a[0] == "--kur" || a.Length == 0 && Kurulum.Gerekli)
+        if (!Kurulum.Tasinir && a.Length > 0 && a[0] == "--kaldir") { Application.EnableVisualStyles(); if (Kurulum.Kaldir(Array.IndexOf(a, "--sessiz") > 0)) KapatIste.Set(); return 0; }
+        if (!Kurulum.Tasinir && a.Length > 0 && a[0] == "--kur" || a.Length == 0 && Kurulum.Gerekli)
         {
             Application.EnableVisualStyles();
             int h = Array.IndexOf(a, "--hedef");
@@ -2077,36 +2110,40 @@ static class Program
             DateTime an = new DateTime(2026, 12, 27, 20, 48, 36);
             var acik = new Kulaklik { Okundu = true, Bagli = true, Pil = 6, YuvaPil = 3, Anc = 2, Ses = 72 };
             var ancsiz = new Kulaklik { Okundu = true, Bagli = true, Pil = 6, YuvaPil = 3, Anc = 0, Ses = 0 };
-            var disSes = new Kulaklik { Okundu = true, Bagli = true, Pil = 6, YuvaPil = 3, Anc = 1, Ses = 30 };
-            var kapali = new Kulaklik { Okundu = true, YuvaPil = 8, Ses = 100 };
             var b0 = new Bildirim();
             var b3 = new Bildirim { Toplam = 3, Ikon = "whatsapp" };
-            var by = new Bildirim { Toplam = 12, Ikon = "slack", SonYeni = DateTime.UtcNow };
             Func<Sarki, Kulaklik, Bildirim, Durum> D = (x, y, z) => new Durum { Sis = s, Sarki = x, Kulak = y, Bil = z, Fps = x.Caliyor ? 144 : 0, Dalga = x.Caliyor ? new[] { .9f, 1f, .6f, .75f, .4f, .55f, .8f, .5f, .3f, .15f } : null };
             var bp = new Bildirim { Toplam = 1, Ikon = "" };
+            DateTime a2 = an.AddMinutes(-20);
             Func<int, int, bool, Kulaklik, Bildirim, Bitmap> H = delegate(int kod, int der, bool gece, Kulaklik ku, Bildirim bi)
-            { return c.Ciz(Sayfa.Hava, an.AddMinutes(-20), 0, new Durum { Hv = new Hava { Derece = der, Kod = kod, Gece = gece, EnAz = der - 4, EnCok = der + 3 }, Sis = s, Kulak = ku, Bil = bi }); };
-            Func<int, int, bool, Hava> O = delegate(int kod, int der, bool gece) { var h = new Hava { Derece = der, Kod = kod, Gece = gece }; h.Ornek(); return h; };
+            { return c.Ciz(Sayfa.Hava, a2, 0, new Durum { Hv = new Hava { Derece = der, Kod = kod, Gece = gece, EnAz = der - 4, EnCok = der + 3 }, Sis = s, Kulak = ku, Bil = bi }); };
+            Func<double, int, int, bool, KediHal, Bitmap> B = delegate(double sn, int kod, int der, bool gece, KediHal kh) { var h = new Hava { Derece = der, Kod = kod, Gece = gece }; h.Ornek(); return c.BostaCiz(an.AddSeconds(sn), false, h, kh); };
             var azPil = new Kulaklik { Okundu = true, Bagli = true, Pil = 2, YuvaPil = 8, Anc = 2, Ses = 72 };
             var sessiz = new Kulaklik { Okundu = true, Bagli = true, Pil = 6, YuvaPil = 3, Anc = 2, Ses = 72, Mik = 1 };
             Bitmap kap; using (var o = OrnekKapak()) kap = Kapak.Cevir(o);
-            var et = new Etkinlik { Ad = Kurulum.Dil("Haftalık toplantı", "Weekly meeting"), Bas = an.AddMinutes(-20).ToUniversalTime().AddSeconds(272) };
-            Func<Sayfa, Kulaklik, Bildirim, Bitmap> K = (sy, ku, bi) => c.Ciz(sy, an.AddMinutes(-20), 0, new Durum { Sis = s, Sarki = kisa, Kulak = ku, Bil = bi, Kapak = kap, Top = et, Kar = new Karne { Dakika = 84, Ort = 141, EnAz = 97 } });
-            Func<Uyari, Kulaklik, Bildirim, Bitmap> U = (uy, ku, bi) => c.Ciz(Sayfa.Uyari, an.AddMinutes(-20), 0, new Durum { Sis = s, Sarki = kisa, Kulak = ku, Bil = bi, Uy = uy });
-            var l = new[] { c.Ciz(Sayfa.Muzik, an, 1, D(kisa, acik, b3)), c.Ciz(Sayfa.Sistem, an.AddMinutes(-20), 0, D(kisa, acik, b0)), H(3, 9, true, acik, b0),
-                            H(0, 34, false, acik, b3), H(0, 7, true, ancsiz, bp), H(2, 22, false, acik, b0),
-                            K(Sayfa.Kapak, acik, b0), K(Sayfa.Karne, acik, b0), K(Sayfa.Toplanti, acik, b3),
-                            U(Uyari.Pil(8), azPil, b0), U(Uyari.Mikrofon(true), sessiz, b0), U(Uyari.Claude(), acik, new Bildirim { Toplam = 1, Ikon = "claude" }),
-                            c.BostaCiz(an.AddSeconds(4), false, O(3, 9, true), KediHal.Yuru), c.BostaCiz(an.AddSeconds(16), false, O(61, 12, false), KediHal.Yuru), c.BostaCiz(an.AddSeconds(23), false, O(0, 34, false), KediHal.Ter),
-                            c.BostaCiz(an.AddSeconds(33), false, O(73, -5, false), KediHal.Dans), c.BostaCiz(an.AddSeconds(47.5), false, O(2, 22, true), KediHal.Uyku), c.BostaCiz(an.AddSeconds(38), false, null, KediHal.Yok) };
-            const int k = 4, ara = 16;
-            using (var t = new Bitmap(3 * 128 * k + 4 * ara, l.Length / 3 * 64 * k + (l.Length / 3 + 1) * ara))
+            var kisaAd = new Sarki { Ad = Kurulum.Dil("Şarkı", "Song"), Sanatci = Kurulum.Dil("Sanatçı", "Artist"), Caliyor = true };
+            var et = new Etkinlik { Ad = Kurulum.Dil("Haftalık toplantı", "Weekly meeting"), Bas = a2.ToUniversalTime().AddSeconds(272) };
+            Func<Sayfa, Uyari, Kulaklik, Bildirim, Bitmap> K = (sy, uy, ku, bi) => c.Ciz(sy, a2, 0, new Durum { Sis = s, Sarki = kisaAd, Kulak = ku, Bil = bi, Kapak = kap, Uy = uy, Top = et, Kar = new Karne { Dakika = 84, Ort = 141, EnAz = 97 } });
+            var ad = Kurulum.Dil("Müzik|Şarkı değişince|Müzik yokken|Oyunda|Oyun bitince|Toplantı yaklaşınca|Kulaklığın pili azalınca|Mikrofon kapanınca|Claude bildirim gönderince|Hava durumu, gündüz|Hava durumu, gece|Ekran koruyucu|Kedi: işlemci yorulunca|Kedi: müzik çalarken|Kedi: gece",
+                "Music|New song|No music|In a game|After a game|Meeting soon|Headset battery low|Microphone muted|Claude notification|Weather, day|Weather, night|Screensaver|Cat: CPU is busy|Cat: music is playing|Cat: at night").Split('|');
+            var l = new[] { c.Ciz(Sayfa.Muzik, an, 1, D(kisa, acik, b3)), K(Sayfa.Kapak, null, acik, b0), c.Ciz(Sayfa.Sistem, a2, 0, D(new Sarki(), acik, b0)),
+                            c.Ciz(Sayfa.Sistem, a2, 0, D(kisa, acik, b0)), K(Sayfa.Karne, null, acik, b0), K(Sayfa.Toplanti, null, acik, b3),
+                            K(Sayfa.Uyari, Uyari.Pil(8), azPil, b0), K(Sayfa.Uyari, Uyari.Mikrofon(true), sessiz, b0), K(Sayfa.Uyari, Uyari.Claude(), acik, new Bildirim { Toplam = 1, Ikon = "claude" }),
+                            H(0, 34, false, acik, b3), H(0, 7, true, ancsiz, bp), B(4, 3, 9, true, KediHal.Yuru),
+                            B(23, 0, 34, false, KediHal.Ter), B(33, 73, -5, false, KediHal.Dans), B(47.5, 2, 22, true, KediHal.Uyku) };
+            const int k = 4, ara = 16, yazi = 44;
+            using (var t = new Bitmap(3 * 128 * k + 4 * ara, l.Length / 3 * (64 * k + ara + yazi) + ara))
             {
-                using (var g = Graphics.FromImage(t)) g.Clear(Color.FromArgb(70, 70, 75));
+                using (var g = Graphics.FromImage(t))
+                using (var f = new Font("Segoe UI", 24, GraphicsUnit.Pixel))
+                {
+                    g.Clear(Color.FromArgb(70, 70, 75)); g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+                    for (int n = 0; n < l.Length; n++) g.DrawString(ad[n], f, Brushes.White, ara + n % 3 * (128 * k + ara) - 4, ara + n / 3 * (64 * k + ara + yazi) + 64 * k + 4);
+                }
                 for (int n = 0; n < l.Length; n++)
                 {
                     byte[] v = Cizer.Paketle(l[n], 0, 0);
-                    int ox = ara + n % 3 * (128 * k + ara), oy = ara + n / 3 * (64 * k + ara);
+                    int ox = ara + n % 3 * (128 * k + ara), oy = ara + n / 3 * (64 * k + ara + yazi);
                     for (int y = 0; y < 64 * k; y++) for (int x = 0; x < 128 * k; x++)
                     {
                         int q = y / k * 128 + x / k;
