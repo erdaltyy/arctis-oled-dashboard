@@ -26,8 +26,8 @@ using Windows.Storage.Streams;
 using Windows.UI.Notifications;
 using Windows.UI.Notifications.Management;
 
-[assembly: AssemblyTitle("Arctis OLED Dashboard")]
-[assembly: AssemblyProduct("Arctis OLED Dashboard")]
+[assembly: AssemblyTitle(Yol.AD)]
+[assembly: AssemblyProduct(Yol.AD)]
 [assembly: AssemblyDescription("https://github.com/erdaltyy/arctis-oled-dashboard")]
 [assembly: AssemblyCopyright("MIT License")]
 [assembly: AssemblyVersion("1.2.0.0")]
@@ -40,10 +40,12 @@ static class Yol
 {
     public const string AYAR = "ArctisOledDashboard.ini";
 #if STORE
+    public const string AD = "Dock OLED Dashboard";   // Store'da baska bir firmanin urun adi kullanilmaz
     // Store paketinin kendi klasorune yazilamaz; ayarlar ve kayit Windows'un pakete ayirdigi klasorde durur
     public static readonly string Klasor = Paket();
     static string Paket() { try { return Windows.Storage.ApplicationData.Current.LocalFolder.Path + "\\"; } catch { return AppDomain.CurrentDomain.BaseDirectory; } }
 #else
+    public const string AD = "Arctis OLED Dashboard";
     public static readonly string Klasor = AppDomain.CurrentDomain.BaseDirectory;
 #endif
     public static string Dosya(string ad) { return Path.Combine(Klasor, ad); }
@@ -1470,7 +1472,7 @@ class Uygulama : ApplicationContext
         if (s.Trim().ToLowerInvariant() == "yok") { k.Temizle(); menu.Text = ad; return; }
         bool ok = k.Ayarla(s);
         menu.Text = ad + (ok ? "  (" + s + ")" : "");
-        if (!ok) tepsi.ShowBalloonTip(5000, Kurulum.Dil("Dock Ekranı", "Arctis OLED Dashboard"), s + Kurulum.Dil(" kısayolu kullanılamıyor. Ayarlar penceresinden başka bir tuş seç.", " is not available as a shortcut. Pick another key in Settings."), ToolTipIcon.Warning);
+        if (!ok) tepsi.ShowBalloonTip(5000, Kurulum.Dil("Dock Ekranı", Yol.AD), s + Kurulum.Dil(" kısayolu kullanılamıyor. Ayarlar penceresinden başka bir tuş seç.", " is not available as a shortcut. Pick another key in Settings."), ToolTipIcon.Warning);
     }
 
     void KisayolBirak() { kisayol.Temizle(); havaKisayol.Temizle(); korKisayol.Temizle(); }
@@ -1518,7 +1520,7 @@ class Uygulama : ApplicationContext
         m.Items.Add(new ToolStripSeparator());
         m.Items.Add(Kurulum.Dil("Çıkış", "Exit"), null, delegate { Kapat(); });
         tepsi.ContextMenuStrip = m;
-        tepsi.Text = Kurulum.Dil("Dock Ekranı", "Arctis OLED Dashboard");
+        tepsi.Text = Kurulum.Dil("Dock Ekranı", Yol.AD);
         tepsi.Icon = Simge();
         tepsi.Visible = true;
         kisayol = new Kisayol(GeriBasildi);
@@ -1828,7 +1830,7 @@ class Uygulama : ApplicationContext
 // ---------------------------------------------------------------- Kurulum (exe tek basina yeter)
 static class Kurulum
 {
-    const string GOREV = "Dock Ekrani", BASLIK = "Arctis OLED Dashboard", RUN = @"Software\Microsoft\Windows\CurrentVersion\Run";
+    const string GOREV = "Dock Ekrani", BASLIK = Yol.AD, RUN = @"Software\Microsoft\Windows\CurrentVersion\Run";
     public static readonly string Hedef = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "ArctisOledDashboard");
     // Tasinir (portable) surum kurulmaz: bulundugu klasorde calisir, ayarlarini orada tutar, yuklu uygulamalara yazilmaz
     // Magaza (Store) surumunu Windows kurar, gunceller ve kaldirir; baslangici da paketin kendi gorevidir
