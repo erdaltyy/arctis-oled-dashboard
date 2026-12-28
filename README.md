@@ -31,6 +31,12 @@ Every one of them can be turned off. The weather key dismisses them early.
 
 ![All screens with their names](images/screens.png)
 
+## Other looks
+
+The CPU and music screens each have four designs. Pick one under **All settings > Screens**; **Restore the default look** there brings back the original.
+
+![Numbers, Bars, Gauges and Live graph for the CPU screen; Simple, Cover, Wide wave and Record for the music screen](images/designs.png)
+
 ## Mirror mode
 
 Shows any part of your screen live on the base station: a video, a map, a progress bar, a counter.
@@ -84,7 +90,7 @@ Click the tray icon next to the clock, or type Arctis in the Start menu. Windows
 
 ![Settings panel: dock mode, mirror mode and all settings](images/settings.png)
 
-The panel shows the base station screen live. Point at a tile to see an example of its screen. Changes apply at once; there is no Save button. To close the app, choose **Exit** at the bottom.
+The panel shows the base station screen live. Point at a tile to see an example of its screen. Changes apply at once; there is no Save button. The arrow at the top right hides the panel, and so does clicking anywhere else. To close the app, choose **Exit** at the bottom.
 
 For the weather, open **All settings > Weather**, search for your city and pick it from the list.
 

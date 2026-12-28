@@ -53,7 +53,7 @@ Her şey yalnızca senin bilgisayarında saklanır:
 - **Hava durumu:** ayarlarda **Konumu sil** seç.
 - **Takvim:** ayarlardaki takvim bağlantısını sil.
 - **Bildirimler:** **Bildirim sayısı** ve **Claude seni bekleyince** seçeneklerini kapat ya da Windows gizlilik ayarlarından uygulamanın bildirim erişimini kaldır.
-- **Albüm kapağı, ekolayzır ve FPS:** ayarlardan kapatınca uygulama bunları okumayı da bırakır.
+- **Albüm kapağı, ekolayzır ve FPS:** ayarlardan kapatınca uygulama bunları okumayı da bırakır. Ancak müzik ekranı olarak **Kapaklı** seçiliyse kapak okunur, **Geniş dalga** seçiliyse ses ölçülür.
 - **Çalan şarkı:** kapatınca şarkı ekranda görünmez. Uygulama kedi dans edebilsin diye çalan şarkıya yalnızca bellekte bakmaya devam eder.
 - **Hepsini silmek:** Store sürümünü kaldırınca ayarları ve kaydı da silinir. GitHub sürümlerinde kaldırdıktan sonra uygulamanın klasörünü sil.
 

@@ -70,6 +70,8 @@ class Ayar
 {
     readonly Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
     public static Ayar Bos() { return new Ayar(); }              // ornek goruntuler: her sey varsayilan
+    // Kullanicinin secili gorunumu, gerisi varsayilan: paneldeki ornekler icin
+    public static Ayar Gorunum(Ayar a) { var y = new Ayar(); foreach (string k in new[] { "alanlar", "cpu_tasarim", "muzik_tasarim" }) y.d[k] = a.Metin(k, ""); return y; }
     public static Ayar Oku() { return Oku(Yol.Dosya(Yol.AYAR)); }
     public static Ayar Oku(string f)
     {
@@ -201,7 +203,19 @@ class Sistem
     public void Yukle(Ayar ayar) { alanlar = string.Join(",", AlanSec(ayar)); istenen = ayar.Metin("ekran_karti", ""); yenidenTara = true; }
 
     Sistem() { }
-    public static Sistem Ornek() { return new Sistem { Cpu = 42, Ram = 58, Gpu = 87, CpuIsi = 54, GpuIsi = 61 }; }     // olcum yapmaz, ornek goruntuler icin
+    // Son bir dakika, canli grafik icin: saniyede bir deger. Sira: Alanlar, sonra FPS
+    public const int GEC = 64; readonly int[,] gecmis = new int[6, GEC]; volatile int gecSayi; public volatile int Fps;
+    void GecmisYaz() { int y = gecSayi % GEC; gecmis[0, y] = Cpu; gecmis[1, y] = CpuIsi; gecmis[2, y] = Ram; gecmis[3, y] = Gpu; gecmis[4, y] = GpuIsi; gecmis[5, y] = Fps; gecSayi++; }
+    public int GecSayi { get { return gecSayi; } }
+    // geri: 0 en yeni. Olculmemisse -1
+    public int Gecmis(string alan, int geri) { int n = gecSayi - 1 - geri; if (n < 0 || geri >= GEC - 1) return -1; int a = Array.IndexOf(Alanlar, alan); return gecmis[a < 0 ? 5 : a, n % GEC]; }
+    public int FpsEnCok { get { int m = 60; for (int i = 0; i < GEC - 1; i++) m = Math.Max(m, Gecmis("fps", i)); return Math.Max(m, Fps); } }
+    public static Sistem Ornek()
+    {
+        var s = new Sistem { Fps = 144, Ram = 58, CpuIsi = 54, GpuIsi = 61 };
+        for (int i = 0; i < GEC; i++) { double u = i / 7.0; s.Cpu = i == GEC - 1 ? 42 : (int)(42 + 22 * Math.Sin(u) + 13 * Math.Sin(u * 2.7 + 1) + 7 * Math.Sin(u * 5.1)); s.Gpu = i == GEC - 1 ? 87 : (int)(74 + 14 * Math.Sin(u * 1.3)); s.GecmisYaz(); }
+        return s;
+    }     // olcum yapmaz, ornek goruntuler icin
     public Sistem(Ayar ayar)
     {
         istenen = ayar.Metin("ekran_karti", ""); alanlar = string.Join(",", AlanSec(ayar));
@@ -280,6 +294,7 @@ class Sistem
         string al = alanlar;
         CpuIsi = al.Contains("cpu_isi") ? Isi.Cpu() : 0;
         if (!al.Contains("gpu_isi")) GpuIsi = 0; else if (gpuSira++ % 3 == 0) GpuIsi = GpuIsiOku();
+        GecmisYaz();
     }
 
     int gpuSira;
@@ -306,12 +321,13 @@ class Sistem
         return en;
     }
 
-    // CPU ekraninin uc alani. Taninmayan ya da tekrar eden deger varsa eksikler varsayilan sirayla dolar.
+    // CPU ekraninin uc alani. Ayni deger iki alana yazilabilir; taninmayan ya da eksik alan varsayilan sirayla dolar.
     public static readonly string[] Alanlar = { "cpu", "cpu_isi", "ram", "gpu", "gpu_isi" };
     public static string[] AlanSec(Ayar ayar)
     {
         var l = new List<string>();
-        foreach (string x in (ayar.Metin("alanlar", "") + ",cpu,ram,gpu").Split(',')) { string s = x.Trim().ToLowerInvariant(); if (l.Count < 3 && Array.IndexOf(Alanlar, s) >= 0 && !l.Contains(s)) l.Add(s); }
+        foreach (string x in ayar.Metin("alanlar", "").Split(',')) { string s = x.Trim().ToLowerInvariant(); if (l.Count < 3 && Array.IndexOf(Alanlar, s) >= 0) l.Add(s); }
+        foreach (string s in new[] { "cpu", "ram", "gpu" }) if (l.Count < 3 && !l.Contains(s)) l.Add(s);
         return l.ToArray();
     }
 
@@ -1073,12 +1089,12 @@ partial class Cizer
         g.FillRectangle(Brushes.White, x + w - 1, y + 1, 1, h - 2);
     }
 
-    // Ince cubuk: bos kisim seyrek noktali, dolu kisim 3 piksel
+    // Ince cubuk: bos kisim seyrek noktali, dolu kisim 2 piksel: 3 olsa kaymaya ragmen ortasi hic sonmezdi
     static void Cubuk(Graphics g, int x, int y, int w, double oran, bool topuz)
     {
         int d = (int)Math.Round(w * Math.Max(0, Math.Min(1, oran)));
         for (int i = d + (d & 1); i < w; i += 2) g.FillRectangle(Brushes.White, x + i, y + 1, 1, 1);
-        if (d > 0) g.FillRectangle(Brushes.White, x, y, d, 3);
+        if (d > 0) g.FillRectangle(Brushes.White, x, y, d, 2);
         if (topuz) { int k = Math.Min(w - 3, Math.Max(0, d - 1)); g.FillRectangle(Brushes.White, x + k, y - 2, 3, 7); }
     }
 
@@ -1103,14 +1119,15 @@ partial class Cizer
             X0 = BildirimVar(d.Bil) ? 17 : 0;
             if (s == Sayfa.Kapak && d.Kapak != null) { KapakCiz(g, d.Kapak, an, gecen, d.Sarki); return b; }
             if (s == Sayfa.Ayna && d.Ayna != null && d.Ayna.Nokta != null) { AynaCiz(g, d.Ayna, an, d); return b; }
+            bool duz = false;
             if (s == Sayfa.Uyari && d.Uy != null) UyariCiz(g, d.Uy, gecen);
             else if (s == Sayfa.Toplanti && d.Top != null) ToplantiCiz(g, d.Top, an, gecen);
             else if (s == Sayfa.Karne && d.Kar != null) KarneCiz(g, d.Kar);
-            else if (s != Sayfa.Logo && s != Sayfa.Muzik && s != Sayfa.Hava) SistemCiz(g, d.Sis, d.Fps);
-            else if (s == Sayfa.Muzik) MuzikCiz(g, gecen, d.Sarki);
+            else if (s != Sayfa.Logo && s != Sayfa.Muzik && s != Sayfa.Hava) SistemCiz(g, d.Sis, d.Fps, an);
+            else if (s == Sayfa.Muzik) duz = MuzikSec(g, gecen, d, an);
             else if (s == Sayfa.Hava) HavaCiz(g, d.Hv);
             else LogoCiz(g, an);
-            Baslik(g, an, d);
+            Baslik(g, an, d, duz);
             BildirimCiz(g, d.Bil, an);
         }
         return b;
@@ -1187,7 +1204,7 @@ partial class Cizer
     }
 
     // Her ekranda sabit: solda saat, sagda tarih ve durum simgeleri
-    void Baslik(Graphics g, DateTime an, Durum d)
+    void Baslik(Graphics g, DateTime an, Durum d, bool duz)
     {
         // OLED: buyuk saat hep ayni pikselleri yakmasin, 30 dakikada bir sag/sol yer degisir
         bool sagda = an.Minute >= 30;
@@ -1198,14 +1215,14 @@ partial class Cizer
         Yaz(g, gun, kucuk, w / 2 - Gen(g, gun, kucuk) / 2, 12);
         g.ResetTransform();
         g.TranslateTransform(sagda ? -59 : 0, -7);   // simgeler saatle ayni hizada
-        DurumCiz(g, an, d);
+        DurumCiz(g, an, d, duz);
         g.ResetTransform();
     }
 
-    void DurumCiz(Graphics g, DateTime an, Durum d)
+    void DurumCiz(Graphics g, DateTime an, Durum d, bool duz)       // duz: ses seridi muzikle oynamaz
     {
         var k = d.Kulak;
-        if (d.Dalga != null && k.Ses >= 0) Ekolayzir(g, k.Ses, d.Dalga, 60, 22); else SesSeridi(g, k.Ses, 60, 22);
+        if (d.Dalga != null && k.Ses >= 0 && !duz) Ekolayzir(g, k.Ses, d.Dalga, 60, 22); else SesSeridi(g, k.Ses, 60, 22);
         if (!k.Okundu) return;
         // Yerler sabit: ANC solda, kulaklik ortada, yedek pil sagda. Kulaklik kapaliyken ANC de kapali gorunur
         AncCiz(g, 60, 10, k.Bagli ? k.Anc : 0, Ters(an));
@@ -1259,21 +1276,37 @@ partial class Cizer
         Yaz(g, s, kucuk, 6.5f - Gen(g, s, kucuk) / 2, 42);
     }
 
-    // Uc sutun: etiket ve rakam, baska hicbir sey yok
-    void SistemCiz(Graphics g, Sistem s, int fps)
+    // Bir alanin adi, yazisi ve 0-1 arasi dolulugu
+    struct Deger { public string Kod, Ad, Yazi; public double Oran; }
+    Deger[] Degerler(Sistem s, int fps)
     {
         var l = new List<string>(Sistem.AlanSec(A));
         if (fps > 0) { if (!l.Remove("ram")) l.RemoveAt(2); l.Insert(0, "fps"); }      // oyunda RAM (yoksa son alan) yerine FPS
+        var y = new Deger[3];
         for (int i = 0; i < 3; i++)
         {
             string a = l[i];
             // Sicaklik okunamiyorsa (olcum programi kapandi) alan bos kalmaz, kullanim yuzdesi gorunur
-            if (a == "fps") Sutun(g, i, "FPS", fps);
-            else if (a == "ram") Sutun(g, i, "RAM", s.Ram);
-            else if (a == "cpu_isi" && s.CpuIsi > 0) Sutun(g, i, "CPU", s.CpuIsi + "°");
-            else if (a == "gpu_isi" && s.GpuIsi > 0) Sutun(g, i, "GPU", s.GpuIsi + "°");
-            else if (a.StartsWith("cpu")) Sutun(g, i, "CPU", s.Cpu);
-            else Sutun(g, i, "GPU", s.Gpu);
+            if (a == "cpu_isi" && s.CpuIsi <= 0 || a == "gpu_isi" && s.GpuIsi <= 0) a = a.Substring(0, 3);
+            int v = a == "fps" ? fps : a == "ram" ? s.Ram : a == "cpu_isi" ? s.CpuIsi : a == "gpu_isi" ? s.GpuIsi : a == "cpu" ? s.Cpu : s.Gpu;
+            y[i] = new Deger { Kod = a, Ad = a.Substring(0, 3).ToUpperInvariant(), Yazi = v < 0 ? "-" : a.EndsWith("_isi") ? v + "°" : v.ToString(), Oran = Math.Max(0, Math.Min(1, v / (a == "fps" ? s.FpsEnCok : 100.0))) };
+        }
+        return y;
+    }
+
+    // Varsayilan: uc sutun, etiket ve rakam, baska hicbir sey yok. Diger tasarimlar Screens.cs icinde
+    void SistemCiz(Graphics g, Sistem s, int fps, DateTime an)
+    {
+        var d = Degerler(s, fps);
+        switch (A.Metin("cpu_tasarim", "rakam").ToLowerInvariant())
+        {
+            case "cubuk": CubukCiz(g, d, an); break;
+            case "gosterge": GostergeCiz(g, d, an); break;
+            case "grafik": GrafikCiz(g, d, s, an); break;
+            default:            // kalin rakamlar 3 nokta genis: dakikalik 2 noktalik kayma yetmez, 9 dakikada bir 3 nokta daha kayar
+                int e = Evre(an) % 4; g.TranslateTransform(e % 2 * 3 - 1, -(e / 2) * 3);
+                for (int i = 0; i < 3; i++) Sutun(g, i, d[i].Ad, d[i].Yazi);
+                g.ResetTransform(); break;
         }
     }
 
@@ -1627,7 +1660,7 @@ class Uygulama : ApplicationContext
         if (F("mod") || F("ayna_alan")) Yol.Log("Mod: " + y.Metin("mod", "dock") + (y.Metin("ayna_alan", "") == "" ? "" : ", alan " + y.Metin("ayna_alan", "")));
         lock (kilit) { ayar = y; cizer = new Cizer(y); }
         if (kart) sistem.Yukle(y);
-        muzik.KapakIste = y.Acik("kapak", true);
+        muzik.KapakIste = y.Acik("kapak", true) || y.Metin("muzik_tasarim", "") == "kapak";
         if (tak) { takvim.Unut(); takvimIste = true; }
         if (yer) { hava.Unut(); havaIste = true; }
         if (tus || tusBirakildi) KisayolKur();
@@ -1697,7 +1730,7 @@ class Uygulama : ApplicationContext
             RegisterApplicationRestart("--oturum", 11);              // guncelleme bitince yeniden acil
             try { var iste = UserNotificationListener.Current.RequestAccessAsync(); } catch (Exception e) { Yol.Log("Bildirim izni: " + e.Message); }
         }
-        muzik.KapakIste = ayar.Acik("kapak", true);
+        muzik.KapakIste = ayar.Acik("kapak", true) || ayar.Metin("muzik_tasarim", "") == "kapak";
         kulak.MikDegisti = k => { if (ayar.Acik("mikrofon", true)) Uyar(Uyari.Mikrofon(k)); };
         bildirim.ClaudeGeldi = () => { if (ayar.Acik("claude", true)) Uyar(Uyari.Claude()); };
         if (Program.TestOrnek) OrnekGoster();
@@ -1955,12 +1988,13 @@ class Uygulama : ApplicationContext
                     if (s == Sayfa.Muzik && sr.Ad + sr.Sanatci != parca) { parca = sr.Ad + sr.Sanatci; bas = utc; }
                     // Piksel yanmasina karsi goruntu her dakika 1 piksel kayar
                     int kay = an.Minute % 3, asagi = an.Minute / 3 % 3;   // 9 konum, dakikada bir
-                    muzikte = kad == 0 && muzik.Son.Caliyor && anaSayfa == Sayfa.Muzik && ayar.Acik("ekolayzir", true);
+                    muzikte = kad == 0 && muzik.Son.Caliyor && anaSayfa == Sayfa.Muzik && (ayar.Acik("ekolayzir", true) || ayar.Metin("muzik_tasarim", "") == "dalga");
+                    sistem.Fps = fps.Deger;
                     // Ses degisince dock kendi ses ekranini gosterir; ustune yazmak titretiyor. O sirada ekran dock'un.
                     // Kararma kademelerinde uygulanmaz: OLED korumasi her zaman once gelir.
                     dockta = kad == 0 && utc.Ticks - Interlocked.Read(ref kulak.SesOlay) < 25000000;
                     if (kad > 0) { eski = null; kay = 0; asagi = 0; }
-                    using (var b = kad > 0 ? cizer.BostaCiz(an, kad == 2, ayar.Acik("hava", true) ? hava : null, KediDurumu(an)) : cizer.Ciz(s, an, (utc - bas).TotalSeconds, new Durum { Hv = hava, Sis = sistem, Sarki = sr, Kulak = kulak, Bil = bildirim, Fps = fps.Deger, Kapak = muzik.Kapak, Uy = uyari, Top = top, Kar = fps.Son, Ayna = ayna, Dalga = dalga.Acik && kad == 0 ? dalga.Seviye : null })) yeni = Cizer.Paketle(b, kay, asagi);
+                    using (var b = kad > 0 ? cizer.BostaCiz(an, kad == 2, ayar.Acik("hava", true) ? hava : null, KediDurumu(an)) : cizer.Ciz(s, an, (utc - bas).TotalSeconds, new Durum { Hv = hava, Sis = sistem, Sarki = sr, Kulak = kulak, Bil = bildirim, Fps = fps.Deger, Kapak = muzik.KapakSarki == sr.Ad ? muzik.Kapak : null, Uy = uyari, Top = top, Kar = fps.Son, Ayna = ayna, Dalga = dalga.Acik && kad == 0 ? dalga.Seviye : null })) yeni = Cizer.Paketle(b, kay, asagi);
                     if (kad != kademe)
                     {
                         int yanan = 0;
@@ -2300,7 +2334,7 @@ static class Program
         return 0;
     }
 
-    static Bitmap OrnekKapak()
+    public static Bitmap OrnekKapak()
     {
         var b = new Bitmap(256, 256);
         using (var g = Graphics.FromImage(b))

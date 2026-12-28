@@ -229,7 +229,7 @@ partial class Cizer
                 g.ResetTransform();
             }
         }
-        else if (serit) Baslik(g, an, d);
+        else if (serit) Baslik(g, an, d, false);
         var px = new int[w * h]; for (int i = 0; i < px.Length; i++) px[i] = a.Nokta[i] ? -1 : unchecked((int)0xFF000000);
         using (var b = new Bitmap(w, h, PixelFormat.Format32bppArgb))
         {

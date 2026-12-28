@@ -53,7 +53,7 @@ Songs, album covers, calendar events and notifications are only kept in memory w
 - **Weather:** choose **Remove location** in the settings.
 - **Calendar:** clear the calendar link in the settings.
 - **Notifications:** turn off **Notification count** and **Claude is waiting**, or remove the app's access to notifications in the Windows privacy settings.
-- **Album cover, equalizer and FPS:** turning them off in the settings also stops the app from reading them.
+- **Album cover, equalizer and FPS:** turning them off in the settings also stops the app from reading them, unless you choose a music screen that needs them: **Cover** reads the album cover and **Wide wave** measures the sound.
 - **Now playing:** turning it off removes the song from the screen. The app still checks what is playing, only in memory, so that the cat can dance.
 - **Delete everything:** uninstalling the Store version also deletes its settings and log. For the GitHub versions, delete the app's folder after uninstalling.
 

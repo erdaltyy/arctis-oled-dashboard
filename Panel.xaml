@@ -42,6 +42,13 @@
       </ControlTemplate></Setter.Value></Setter>
     </Style>
 
+    <!-- Onizlemenin sag ust kosesi: orasi her temada siyah oldugu icin renkleri sabit -->
+    <Style x:Key="Gizle" TargetType="Button">
+      <Setter Property="FocusVisualStyle" Value="{StaticResource Odak}"/><Setter Property="Width" Value="30"/><Setter Property="Height" Value="28"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="k" CornerRadius="6" Background="#232327">
+        <TextBlock x:Name="s" Text="&#xE70D;" Style="{StaticResource Simge}" FontSize="12" Foreground="#E6E6EA" HorizontalAlignment="Center"/></Border>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="k" Property="Background" Value="#37373B"/><Setter TargetName="s" Property="Foreground" Value="#FFFFFF"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style x:Key="Kutucuk" TargetType="ToggleButton">
       <Setter Property="FocusVisualStyle" Value="{StaticResource Odak}"/><Setter Property="Foreground" Value="{DynamicResource Yazi}"/><Setter Property="Height" Value="96"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ToggleButton">
@@ -124,6 +131,7 @@
     <Grid>
       <Image x:Name="Ekran" Width="256" Height="128" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
       <TextBlock x:Name="Yok" Foreground="#C8C8CE" TextAlignment="Center" TextWrapping="Wrap" Margin="24" VerticalAlignment="Center" Visibility="Collapsed"/>
+      <Button x:Name="Gizle" Style="{StaticResource Gizle}" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0"/>
     </Grid></Border>
   <DockPanel Grid.Row="1" Margin="18,7,18,0" Height="18">
     <StackPanel x:Name="Koruma" DockPanel.Dock="Right" Orientation="Horizontal"/>

@@ -31,6 +31,12 @@ Hepsi tek tek kapatılabilir. Hava tuşuna basınca erken kapanırlar.
 
 ![Bütün ekranlar ve adları](images/screens.tr.png)
 
+## Farklı tasarımlar
+
+CPU ve müzik ekranlarının dörder tasarımı var. **Tüm ayarlar > Ekranlar** altından seçilir; oradaki **Varsayılan görünüme dön** düğmesi ilk hâline getirir.
+
+![CPU ekranı için Rakamlar, Çubuklar, Göstergeler ve Canlı grafik; müzik ekranı için Sade, Kapaklı, Geniş dalga ve Dönen plak](images/designs.tr.png)
+
 ## Ayna modu
 
 Ekranının istediğin bir parçası dock'ta canlı görünür: video, harita, ilerleme çubuğu, sayaç.
@@ -84,7 +90,7 @@ Saatin yanındaki tepsi simgesine tıkla ya da Başlat menüsünde Arctis yaz. W
 
 ![Ayar paneli: dock modu, ayna modu ve bütün ayarlar](images/settings.tr.png)
 
-Panelin üstünde dock ekranı canlı görünür. Fareyi bir kutunun üstüne getirince o ekranın örneği oynar. Değişiklikler hemen uygulanır, Kaydet düğmesi yoktur. Uygulamayı kapatmak için alttaki **Çıkış**'a bas.
+Panelin üstünde dock ekranı canlı görünür. Fareyi bir kutunun üstüne getirince o ekranın örneği oynar. Değişiklikler hemen uygulanır, Kaydet düğmesi yoktur. Sağ üstteki ok paneli gizler; başka bir yere tıklayınca da gizlenir. Uygulamayı kapatmak için alttaki **Çıkış**'a bas.
 
 Hava durumu için **Tüm ayarlar > Hava durumu**'nda şehrini ya da ilçeni arayıp listeden seç.
 
