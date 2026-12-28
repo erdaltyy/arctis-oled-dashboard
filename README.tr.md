@@ -108,7 +108,7 @@ Hepsi ayarlardan değiştirilebilir.
 - Ses tekerleğini çevirince dock kısa süre kendi ses panelini gösterir.
 - Dock'un kendi menüsü çalışmaya devam eder: tekerleği basılı tut.
 - FPS yalnızca tam ekran ya da çerçevesiz oyunlarda görünür.
-- İnternete yalnızca hava durumu ve takvimin için bağlanır. [Open-Meteo](https://open-meteo.com)'ya yalnızca aradığın şehir adı ve seçtiğin yaklaşık konum gider. Takvim eklersen kendi sunucusundan 5 dakikada bir okunur.
+- İnternete yalnızca hava durumu ve takvimin için bağlanır. [Open-Meteo](https://open-meteo.com)'ya yalnızca aradığın şehir adı ve seçtiğin yaklaşık konum gider. Takvim eklersen kendi sunucusundan 5 dakikada bir okunur. Ayrıntılar: [Gizlilik politikası](PRIVACY.tr.md).
 - Claude uyarısı için bildirimi gönderen uygulamanın adına bakılır, metin okunmaz.
 - Tek bir dock ve bilgisayarda denendi. Kullanmak kendi sorumluluğundadır.
 

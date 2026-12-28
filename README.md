@@ -108,7 +108,7 @@ All of them can be changed in the settings.
 - Turning the volume wheel briefly shows the base station's own volume panel.
 - The base station's own menu still works: hold the wheel.
 - FPS only appears in full-screen or borderless games.
-- The app only goes online for the weather and your calendar. [Open-Meteo](https://open-meteo.com) receives nothing but the city name you search for and the approximate location you picked. If you add a calendar, it is read from its own server every 5 minutes.
+- The app only goes online for the weather and your calendar. [Open-Meteo](https://open-meteo.com) receives nothing but the city name you search for and the approximate location you picked. If you add a calendar, it is read from its own server every 5 minutes. Details: [Privacy policy](PRIVACY.md).
 - For the Claude alert only the name of the notifying app is checked, never the text.
 - It has been tested on one PC and one base station. Use it at your own risk.
 
