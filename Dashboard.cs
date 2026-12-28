@@ -30,8 +30,8 @@ using Windows.UI.Notifications.Management;
 [assembly: AssemblyProduct(Yol.AD)]
 [assembly: AssemblyDescription("https://github.com/erdaltyy/arctis-oled-dashboard")]
 [assembly: AssemblyCopyright("MIT License")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyFileVersion("1.2.1.0")]
 [assembly: AssemblyCompany("Kodpen")]
 
 enum Sayfa { Sistem, Logo, Muzik, Hava, Kapak, Uyari, Toplanti, Karne }
@@ -1427,9 +1427,25 @@ class Kisayol : NativeWindow
     public void Temizle() { while (adet > 0) UnregisterHotKey(Handle, adet--); }
     public void Birak() { Temizle(); DestroyHandle(); }
     public static Action Kapaniyor;                  // Windows uygulamayi kapatiyor (Store guncellemesi, oturum sonu)
+    // Takilan tus (klavye ya da baska bir program saniyede onlarca "basildi" yollayabilir) ekranlari ileri geri attirmasin:
+    // 60 ms'den sik gelen basis sayilmaz; 2 saniyede 8 basistan sonra tus 1 saniye susana kadar dinlenmez.
+    [DllImport("user32.dll")] static extern int GetMessageTime();
+    readonly Queue<int> basislar = new Queue<int>();
+    int sonBasis; bool basildiMi, takili;
+    public bool Gercek(int ms)
+    {
+        int ara = basildiMi ? unchecked(ms - sonBasis) : int.MaxValue;
+        if (ara < 0) ara = int.MaxValue;
+        sonBasis = ms; basildiMi = true;
+        if (ara >= 1000) { takili = false; basislar.Clear(); }
+        while (basislar.Count > 0 && unchecked(ms - basislar.Peek()) > 2000) basislar.Dequeue();
+        basislar.Enqueue(ms);
+        if (!takili && basislar.Count > 8) { takili = true; Yol.Log("Kisayol tusu takildi, birakilana kadar dinlenmiyor"); }
+        return !takili && ara >= 60;
+    }
     protected override void WndProc(ref Message m)
     {
-        if (m.Msg == 0x312) basildi();
+        if (m.Msg == 0x312 && Gercek(GetMessageTime())) basildi();
         if (m.Msg == 0x16 && m.WParam != IntPtr.Zero && Kapaniyor != null) { var k = Kapaniyor; Kapaniyor = null; k(); }
         base.WndProc(ref m);
     }
