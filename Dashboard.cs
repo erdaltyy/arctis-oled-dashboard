@@ -1,4 +1,4 @@
-// Arctis Nova Pro dock (Base Station) OLED ekrani icin kucuk tepsi uygulamasi.
+﻿// Arctis Nova Pro dock (Base Station) OLED ekrani icin kucuk tepsi uygulamasi.
 // Windows'un kendi C# derleyicisiyle derlenir (build.ps1), ek kutuphane gerekmez.
 using System;
 using System.Collections.Generic;
@@ -9,6 +9,7 @@ using System.Drawing.Imaging;
 using System.Drawing.Text;
 using System.Globalization;
 using System.IO;
+using System.IO.MemoryMappedFiles;
 using System.Net;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -68,6 +69,7 @@ static class Yol
 class Ayar
 {
     readonly Dictionary<string, string> d = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    public static Ayar Bos() { return new Ayar(); }              // ornek goruntuler: her sey varsayilan
     public static Ayar Oku() { return Oku(Yol.Dosya(Yol.AYAR)); }
     public static Ayar Oku(string f)
     {
@@ -110,8 +112,63 @@ class Ayar
 }
 
 // ---------------------------------------------------------------- Sistem olcumleri
+// Islemci sicakligi. Windows bunu surucusuz vermez; uygulama surucu kurmaz, acik olan Core Temp ya da HWiNFO'nun paylastigi degeri okur. 0: okunamiyor
+static class Isi
+{
+    public static int Cpu() { int c = CoreTemp(); return c > 0 ? c : Hwinfo("Global\\HWiNFO_SENS_SM2"); }
+    static int Gecerli(double c) { return c > 0 && c < 130 ? (int)Math.Round(c) : 0; }
+
+    static int CoreTemp()
+    {
+        try
+        {
+            using (var m = MemoryMappedFile.OpenExisting("CoreTempMappingObjectEx", MemoryMappedFileRights.Read))
+            using (var v = m.CreateViewAccessor(0, 2688, MemoryMappedFileAccess.Read))
+            {
+                int n = (int)Math.Min(256, Math.Max(1, v.ReadUInt32(1536)) * (long)Math.Max(1, v.ReadUInt32(1540)));
+                bool f = v.ReadByte(2684) != 0, fark = v.ReadByte(2685) != 0; double en = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    double c = v.ReadSingle(1544 + 4 * i);
+                    if (fark) c = v.ReadUInt32(1024) - c;       // bazi islemcilerde deger, sinira kalan derecedir
+                    en = Math.Max(en, f && !fark ? (c - 32) / 1.8 : c);
+                }
+                return Gecerli(en);
+            }
+        }
+        catch (Exception) { return 0; }
+    }
+
+    static int Hwinfo(string esleme)
+    {
+        try
+        {
+            using (var m = MemoryMappedFile.OpenExisting(esleme, MemoryMappedFileRights.Read))
+            using (var v = m.CreateViewAccessor(0, 0, MemoryMappedFileAccess.Read))
+            {
+                if (v.ReadUInt32(0) != 0x53695748) return 0;
+                if (Math.Abs((DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds - v.ReadInt64(12)) > 60) return 0;   // olcum durmus
+                long bas = v.ReadUInt32(32), boy = v.ReadUInt32(36), n = Math.Min(5000, v.ReadUInt32(40)); var ad = new byte[128]; int sira = 9, son = 0;
+                for (long i = 0; i < n && boy >= 292; i++)
+                {
+                    long o = bas + i * boy;
+                    if (v.ReadUInt32(o) != 1) continue;
+                    v.ReadArray(o + 12, ad, 0, 128);
+                    string s = Encoding.ASCII.GetString(ad).Split('\0')[0];
+                    int r = s == "CPU Package" ? 0 : s.StartsWith("CPU (Tctl", StringComparison.Ordinal) ? 1 : s.StartsWith("CPU Die", StringComparison.Ordinal) ? 2 : s == "Core Max" ? 3 : s == "CPU" ? 4 : 9;
+                    int c = r < sira ? Gecerli(v.ReadDouble(o + 284)) : 0;
+                    if (c > 0) { sira = r; son = c; }
+                }
+                return son;
+            }
+        }
+        catch (Exception) { return 0; }
+    }
+}
+
 class Sistem
 {
+    public volatile int CpuIsi, GpuIsi;  // 0: okunamiyor
     public volatile int Cpu, Ram, Gpu;   // Gpu -1: Windows bu kart icin olcum vermiyor
     public string RamMetin = "";
 
@@ -140,11 +197,14 @@ class Sistem
     DateTime tarama = DateTime.MinValue; string kartYazi = "";
     public volatile string[] Kartlar = new string[0]; // takili butun kartlar, ayar penceresi icin
     volatile bool yenidenTara;
-    public void Yukle(Ayar ayar) { istenen = ayar.Metin("ekran_karti", ""); yenidenTara = true; }
+    volatile string alanlar = "";
+    public void Yukle(Ayar ayar) { alanlar = string.Join(",", AlanSec(ayar)); istenen = ayar.Metin("ekran_karti", ""); yenidenTara = true; }
 
+    Sistem() { }
+    public static Sistem Ornek() { return new Sistem { Cpu = 42, Ram = 58, Gpu = 87, CpuIsi = 54, GpuIsi = 61 }; }     // olcum yapmaz, ornek goruntuler icin
     public Sistem(Ayar ayar)
     {
-        istenen = ayar.Metin("ekran_karti", "");
+        istenen = ayar.Metin("ekran_karti", ""); alanlar = string.Join(",", AlanSec(ayar));
         PdhOpenQueryW(null, IntPtr.Zero, out sorgu);
         uint a = PdhAddEnglishCounterW(sorgu, @"\Processor Information(_Total)\% Processor Utility", IntPtr.Zero, out cCpu);
         uint b = PdhAddEnglishCounterW(sorgu, @"\GPU Engine(*)\Utilization Percentage", IntPtr.Zero, out cGpu);
@@ -217,6 +277,42 @@ class Sistem
         DEGER v;
         if (PdhGetFormattedCounterValue(cCpu, DBL, IntPtr.Zero, out v) == 0) Cpu = Sinirla(v.d);
         Gpu = GpuOku();
+        string al = alanlar;
+        CpuIsi = al.Contains("cpu_isi") ? Isi.Cpu() : 0;
+        if (!al.Contains("gpu_isi")) GpuIsi = 0; else if (gpuSira++ % 3 == 0) GpuIsi = GpuIsiOku();
+    }
+
+    int gpuSira;
+    // Secili ekran kartlarindan en sicaginin derecesi; surucu vermiyorsa 0
+    public int GpuIsiOku()
+    {
+        IntPtr bel = IntPtr.Zero; int en = 0;
+        try
+        {
+            int boy = Marshal.SizeOf(typeof(ADP)); var e = new ENUM2();
+            if (D3DKMTEnumAdapters2(ref e) != 0 || e.n == 0) return 0;
+            e.n += 4; bel = e.p = Marshal.AllocHGlobal(boy * (int)e.n);
+            if (D3DKMTEnumAdapters2(ref e) != 0) return 0;
+            for (int i = 0; i < e.n; i++)
+            {
+                var a = (ADP)Marshal.PtrToStructure(e.p + i * boy, typeof(ADP));
+                byte[] v = kart.ContainsKey(string.Format("luid_0x{0:X8}_0x{1:X8}", a.hi, a.lo)) ? Sor(a.h, 62, 64, 0) : null;
+                var k = new KAPAT { h = a.h }; D3DKMTCloseAdapter(ref k);
+                if (v != null) { int c = (int)Math.Round(BitConverter.ToUInt32(v, 56) / 10.0); if (c < 130) en = Math.Max(en, c); }
+            }
+        }
+        catch (Exception e) { Yol.Log("Ekran karti sicakligi: " + e.Message); }
+        finally { if (bel != IntPtr.Zero) Marshal.FreeHGlobal(bel); }
+        return en;
+    }
+
+    // CPU ekraninin uc alani. Taninmayan ya da tekrar eden deger varsa eksikler varsayilan sirayla dolar.
+    public static readonly string[] Alanlar = { "cpu", "cpu_isi", "ram", "gpu", "gpu_isi" };
+    public static string[] AlanSec(Ayar ayar)
+    {
+        var l = new List<string>();
+        foreach (string x in (ayar.Metin("alanlar", "") + ",cpu,ram,gpu").Split(',')) { string s = x.Trim().ToLowerInvariant(); if (l.Count < 3 && Array.IndexOf(Alanlar, s) >= 0 && !l.Contains(s)) l.Add(s); }
+        return l.ToArray();
     }
 
     static int Sinirla(double d) { return (int)Math.Max(0, Math.Min(100, Math.Round(d))); }
@@ -260,7 +356,7 @@ class Sistem
 class Sarki
 {
     public string Ad = "", Sanatci = "";
-    public bool Caliyor;
+    public bool Caliyor, Film;
     public TimeSpan Konum, Sure;
     public DateTime Olcum = DateTime.UtcNow;
     public TimeSpan Simdi
@@ -309,9 +405,22 @@ class Muzik
         y.Sure = t.EndTime - t.StartTime;
         y.Konum = t.Position - t.StartTime;
         if (t.LastUpdatedTime.Year > 2000) y.Olcum = t.LastUpdatedTime.UtcDateTime;
+        try { y.Film = Film(sec.SourceAppUserModelId ?? "", b.PlaybackType == Windows.Media.MediaPlaybackType.Video, (b.AlbumTitle ?? "").Trim() != "", y.Sure, Fps.TamEkran()); } catch (Exception e) { Yol.Log("Film: " + e.Message); }
         if (y.Ad.Length == 0) y.Ad = Kurulum.Dil("Bilinmeyen parça", "Unknown track");
         Son = y;
         if (KapakIste) KapakOku(y, b);
+    }
+
+    // Film ya da dizi mi? Tarayicilar videoya da "muzik" dedigi icin sure ve tam ekran da ipucudur.
+    static readonly string[] MUZIKCI = { "spotify", "itunes", "applemusic", "tidal", "deezer", "zunemusic", "foobar", "aimp", "winamp", "musicbee", "amazonmusic", "qobuz" };
+    static readonly string[] IZLETEN = { "chrome", "msedge", "firefox", "opera", "brave", "vivaldi", "vlc", "mpv", "mpc-hc64", "mpc-be64", "PotPlayerMini64" };
+    public static bool Film(string kaynak, bool video, bool album, TimeSpan sure, string tamEkran)
+    {
+        string k = kaynak.ToLowerInvariant();
+        foreach (string m in MUZIKCI) if (k.Contains(m)) return false;
+        if (video) return true;
+        if (album) return false;
+        return sure.TotalMinutes >= 20 || Array.Exists(IZLETEN, x => x.Equals(tamEkran, StringComparison.OrdinalIgnoreCase));
     }
 
     // Album kapagi. Bazi oynaticilar yeni sarkinin kapagini birkac saniye gec verir
@@ -831,18 +940,26 @@ class Fps
     // Tam ekran acilabilen ama oyun olmayanlar
     static readonly HashSet<string> DEGIL = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "explorer", "chrome", "msedge", "firefox", "opera", "brave", "vivaldi", "vlc", "mpv", "mpc-hc64", "PotPlayerMini64", "claude", "Code", "Spotify", "Discord", "slack", "WhatsApp", "POWERPNT", "ApplicationFrameHost", "SearchHost", "StartMenuExperienceHost", "ShellExperienceHost", "LockApp", "ScreenClippingHost", "SnippingTool", "TextInputHost", "steamwebhelper", "steam", "EpicGamesLauncher", "mstsc", "Netflix" };
 
+    // Ekrani tamamen kaplayan ondeki pencerenin programi; yoksa bos
+    public static string TamEkran() { string s; TamPencere(out s); return s; }
+
     // Ondeki pencere cercevesiz ve ekrani tamamen kapliyorsa oyundur
     static int Oyun(out string isim)
     {
         isim = "";
         if (Test != null) { foreach (var p in Process.GetProcessesByName(Test)) if (p.MainWindowHandle != IntPtr.Zero) { isim = Test; return p.Id; } return 0; }
+        int pid = TamPencere(out isim); return DEGIL.Contains(isim) ? 0 : pid;
+    }
+    static int TamPencere(out string isim)
+    {
+        isim = "";
         IntPtr h = GetForegroundWindow(); RECT r; int pid;
         if (h == IntPtr.Zero || !GetWindowRect(h, out r) || (GetWindowLong(h, -16) & 0xC00000) == 0xC00000) return 0;
         var e = Screen.FromHandle(h).Bounds;
         if (r.l > e.Left || r.t > e.Top || r.r < e.Right || r.b < e.Bottom) return 0;
         GetWindowThreadProcessId(h, out pid);
         try { using (var p = Process.GetProcessById(pid)) isim = p.ProcessName; } catch { return 0; }
-        return DEGIL.Contains(isim) ? 0 : pid;
+        return pid;
     }
 
     // Saniyede bir cagrilir. Olcum yalnizca oyun varken acik
@@ -1145,10 +1262,19 @@ partial class Cizer
     // Uc sutun: etiket ve rakam, baska hicbir sey yok
     void SistemCiz(Graphics g, Sistem s, int fps)
     {
-        if (fps > 0) { Sutun(g, 0, "FPS", fps); Sutun(g, 1, "CPU", s.Cpu); Sutun(g, 2, "GPU", s.Gpu); return; }   // oyunda RAM yerine FPS
-        Sutun(g, 0, "CPU", s.Cpu);
-        Sutun(g, 1, "RAM", s.Ram);
-        Sutun(g, 2, "GPU", s.Gpu);
+        var l = new List<string>(Sistem.AlanSec(A));
+        if (fps > 0) { if (!l.Remove("ram")) l.RemoveAt(2); l.Insert(0, "fps"); }      // oyunda RAM (yoksa son alan) yerine FPS
+        for (int i = 0; i < 3; i++)
+        {
+            string a = l[i];
+            // Sicaklik okunamiyorsa (olcum programi kapandi) alan bos kalmaz, kullanim yuzdesi gorunur
+            if (a == "fps") Sutun(g, i, "FPS", fps);
+            else if (a == "ram") Sutun(g, i, "RAM", s.Ram);
+            else if (a == "cpu_isi" && s.CpuIsi > 0) Sutun(g, i, "CPU", s.CpuIsi + "°");
+            else if (a == "gpu_isi" && s.GpuIsi > 0) Sutun(g, i, "GPU", s.GpuIsi + "°");
+            else if (a.StartsWith("cpu")) Sutun(g, i, "CPU", s.Cpu);
+            else Sutun(g, i, "GPU", s.Gpu);
+        }
     }
 
     void Sutun(Graphics g, int n, string etiket, int yuzde) { Sutun(g, n, etiket, yuzde < 0 ? "-" : yuzde.ToString()); }
@@ -1472,25 +1598,21 @@ class Uygulama : ApplicationContext
     Sayfa? zorla = Sayfa.Logo; DateTime zorlaBitis;
     Thread cizim;
     Kisayol kisayol, havaKisayol, korKisayol;
-    ToolStripItem gecisMenu, havaMenu, korMenu;
 
     void KisayolKur()
     {
-        TusKur(kisayol, gecisMenu, Kurulum.Dil("Müzik / CPU geçişi", "Switch music / CPU"), ayar.Metin("gecis_tusu", "Ctrl+Shift+F9"));
-        TusKur(havaKisayol, havaMenu, Kurulum.Dil("Hava durumunu göster", "Show weather"), ayar.Metin("hava_tusu", "Ctrl+Shift+F10"));
+        TusKur(kisayol, ayar.Metin("gecis_tusu", "Ctrl+Shift+F9"));
+        TusKur(havaKisayol, ayar.Metin("hava_tusu", "Ctrl+Shift+F10"));
         string kt = ayar.Metin("koruyucu_tusu", "2x").Trim();
         ciftBasis = kt.ToLowerInvariant() == "2x";
         korKisayol.Temizle();
-        if (ciftBasis) korMenu.Text = Kurulum.Dil("Ekran koruyucuyu göster", "Show screensaver") + "  (2 x " + ayar.Metin("hava_tusu", "Ctrl+Shift+F10") + ")";
-        else TusKur(korKisayol, korMenu, Kurulum.Dil("Ekran koruyucuyu göster", "Show screensaver"), kt);
+        if (!ciftBasis) TusKur(korKisayol, kt);
     }
 
-    void TusKur(Kisayol k, ToolStripItem menu, string ad, string s)
+    void TusKur(Kisayol k, string s)
     {
-        if (s.Trim().ToLowerInvariant() == "yok") { k.Temizle(); menu.Text = ad; return; }
-        bool ok = k.Ayarla(s);
-        menu.Text = ad + (ok ? "  (" + s + ")" : "");
-        if (!ok) tepsi.ShowBalloonTip(5000, Kurulum.Dil("Dock Ekranı", Yol.AD), s + Kurulum.Dil(" kısayolu kullanılamıyor. Ayarlar penceresinden başka bir tuş seç.", " is not available as a shortcut. Pick another key in Settings."), ToolTipIcon.Warning);
+        if (s.Trim().ToLowerInvariant() == "yok") { k.Temizle(); return; }
+        if (!k.Ayarla(s)) tepsi.ShowBalloonTip(5000, Kurulum.Dil("Dock Ekranı", Yol.AD), s + Kurulum.Dil(" kısayolu kullanılamıyor. Ayarlardan başka bir tuş seç.", " is not available as a shortcut. Pick another key in the settings."), ToolTipIcon.Warning);
     }
 
     void KisayolBirak() { kisayol.Temizle(); havaKisayol.Temizle(); korKisayol.Temizle(); }
@@ -1501,7 +1623,7 @@ class Uygulama : ApplicationContext
         bool yer = y.Metin("hava_enlem", "") + "/" + y.Metin("hava_boylam", "") != ayar.Metin("hava_enlem", "") + "/" + ayar.Metin("hava_boylam", "");
         bool tak = y.Metin("takvim", "") != ayar.Metin("takvim", "");
         Func<string, bool> F = k => y.Metin(k, "") != ayar.Metin(k, "");
-        bool tus = F("gecis_tusu") || F("hava_tusu") || F("koruyucu_tusu"), kart = F("ekran_karti");
+        bool tus = F("gecis_tusu") || F("hava_tusu") || F("koruyucu_tusu"), kart = F("ekran_karti") || F("alanlar");
         if (F("mod") || F("ayna_alan")) Yol.Log("Mod: " + y.Metin("mod", "dock") + (y.Metin("ayna_alan", "") == "" ? "" : ", alan " + y.Metin("ayna_alan", "")));
         lock (kilit) { ayar = y; cizer = new Cizer(y); }
         if (kart) sistem.Yukle(y);
@@ -1524,7 +1646,8 @@ class Uygulama : ApplicationContext
             panel = Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--ayar " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
             AllowSetForegroundWindow(panel.Id);
         }
-        catch (Exception e) { Yol.Log("Ayar paneli: " + e.Message); }
+        // Panel hic acilmazsa cikis yolu kapanmasin: ayar dosyasi acilir
+        catch (Exception e) { Yol.Log("Ayar paneli: " + e.Message); try { Process.Start("notepad.exe", "\"" + Yol.Dosya(Yol.AYAR) + "\""); } catch { } }
     }
     // Panel ayari dosyaya yazar ve haber verir. Panelde tus secilirken genel kisayollar birakilir, yoksa basilan tus panele ulasmaz
     void PanelDinle()
@@ -1539,24 +1662,10 @@ class Uygulama : ApplicationContext
     {
         cizer = new Cizer(ayar);
         zorlaBitis = DateTime.UtcNow.AddSeconds(ayar.Sayi("logo_suresi", 4));
-        var m = new ContextMenuStrip();
-        gecisMenu = m.Items.Add(Kurulum.Dil("Müzik / CPU geçişi", "Switch music / CPU"), null, delegate { GeriBasildi(); });
-        havaMenu = m.Items.Add(Kurulum.Dil("Hava durumunu göster", "Show weather"), null, delegate { HavaGoster(); });
-        korMenu = m.Items.Add(Kurulum.Dil("Ekran koruyucuyu göster", "Show screensaver"), null, delegate { KoruyucuGoster(); });
-        m.Items.Add(new ToolStripSeparator());
-        m.Items.Add(Kurulum.Dil("Ayarlar…", "Settings…"), null, delegate { AyarAc(); });
-        var dosya = new ToolStripMenuItem(Kurulum.Dil("Ayar dosyası", "Settings file")); m.Items.Add(dosya);
-        dosya.DropDownItems.Add(Kurulum.Dil("Not Defteri'nde aç", "Open in Notepad"), null, delegate { try { Process.Start("notepad.exe", "\"" + Yol.Dosya(Yol.AYAR) + "\""); } catch { } });
-        dosya.DropDownItems.Add(Kurulum.Dil("Yeniden yükle", "Reload"), null, delegate { AyarYukle(); });
         // Panel acikken simgeye tiklamak onu kapatir (ilk sayfa odagi kaybedince kendisi kapanir); hemen yeniden acilmasin
         bool panelVardi = false;
         tepsi.MouseDown += delegate { panelVardi = panel != null && (!panel.HasExited || (DateTime.Now - panel.ExitTime).TotalMilliseconds < 400); };
-        tepsi.MouseUp += (o, e) => { if (e.Button == MouseButtons.Left) { if (panelVardi) Program.PanelIste.Set(); else AyarAc(); } };
-        if (!Kurulum.FpsIzni) m.Items.Add(Kurulum.Dil("Oyunda FPS göster (izin ver)…", "Show FPS in games (allow)…"), null, delegate { new Thread(Kurulum.FpsIzniIste) { IsBackground = true }.Start(); });
-        m.Items.Add(Kurulum.Dil("Kaldır…", "Uninstall…"), null, delegate { if (Kurulum.Kaldir(false)) Kapat(); }).Visible = !Kurulum.Tasinir;
-        m.Items.Add(new ToolStripSeparator());
-        m.Items.Add(Kurulum.Dil("Çıkış", "Exit"), null, delegate { Kapat(); });
-        tepsi.ContextMenuStrip = m;
+        tepsi.MouseUp += (o, e) => { if (e.Button == MouseButtons.Left || e.Button == MouseButtons.Right) { if (panelVardi) Program.PanelIste.Set(); else AyarAc(); } };
         tepsi.Text = Kurulum.Dil("Dock Ekranı", Yol.AD);
         tepsi.Icon = Simge();
         tepsi.Visible = true;
@@ -1573,7 +1682,7 @@ class Uygulama : ApplicationContext
         };
         // --kapat ile duzgun kapanma
         var kapatici = new System.Windows.Forms.Timer { Interval = 300 };
-        kapatici.Tick += delegate { if (Program.HavaIste.WaitOne(0)) HavaGoster(); if (Program.KoruyucuIste.WaitOne(0)) KoruyucuGoster(); if (Program.KapatIste.WaitOne(0)) { kapatici.Stop(); Kapat(); } else { if (Program.AyarIste.WaitOne(0)) AyarAc(); PanelDinle(); } kapatici.Interval = panel != null && !panel.HasExited ? 50 : 300; };
+        kapatici.Tick += delegate { if (Program.HavaIste.WaitOne(0)) HavaGoster(); if (Program.GecisIste.WaitOne(0)) GeriBasildi(); if (Program.KoruyucuIste.WaitOne(0)) KoruyucuGoster(); if (Program.KapatIste.WaitOne(0)) { kapatici.Stop(); Kapat(); } else { if (Program.AyarIste.WaitOne(0)) AyarAc(); PanelDinle(); } kapatici.Interval = panel != null && !panel.HasExited ? 50 : 300; };
         kapatici.Start();
         // Bilgisayar kilitlenince ekran hemen kararir
         Microsoft.Win32.SystemEvents.SessionSwitch += (o, e) =>
@@ -1692,7 +1801,7 @@ class Uygulama : ApplicationContext
     KediHal KediDurumu(DateTime an)
     {
         if (!ayar.Acik("kedi", true)) return KediHal.Yok;
-        if (muzik.Son.Caliyor) return KediHal.Dans;
+        if (muzik.Son.Caliyor && !muzik.Son.Film) return KediHal.Dans;
         if (cpuOrt >= 75) return KediHal.Ter;
         return an.Hour >= 23 || an.Hour < 7 ? KediHal.Uyku : KediHal.Yuru;
     }
@@ -1762,8 +1871,8 @@ class Uygulama : ApplicationContext
     string sonParca = "";
     Sayfa Sec(DateTime an, DateTime utc, Uyari uyari, Etkinlik top, bool topOne)
     {
-        var calan = muzik.Son;
-        if (calan.Caliyor && calan.Ad != sonParca)
+        var calan = muzik.Son; bool muzikVar = calan.Caliyor && !(calan.Film && ayar.Acik("film_ayir", true));
+        if (muzikVar && calan.Ad != sonParca)
         {
             // Sarki degisince hava ya da CPU acik kalmaz, muzik ekrani gelir
             if (sonParca != "" && (sistemAc || utc < havaElle)) { sistemAc = false; havaElle = DateTime.MinValue; Yol.Log("Sarki degisti, muzik ekrani"); }
@@ -1774,7 +1883,7 @@ class Uygulama : ApplicationContext
             if (utc < zorlaBitis) return zorla.Value;
             zorla = null;
         }
-        if (muzik.Son.Caliyor) muzikSon = utc;
+        if (muzikVar) muzikSon = utc;
         if (uyari != null) return Sayfa.Uyari;
         if (top != null && (topOne || fps.Deger == 0)) return Sayfa.Toplanti;    // oyunda yalnizca ilk ve son saniyelerde
         var kr = fps.Son;
@@ -1797,13 +1906,18 @@ class Uygulama : ApplicationContext
         if (alan.IsEmpty) { aynaVar = false; return; }
         if (kad > 0 && aynaVar && !ayna.Donuk) return;            // ekran koruyucuda ekrana bakilmaz
         if (kad == 2) return;
-        // Buyuk alani kucultmek islemciyi yorar: ne kadar surduyse sonraki kare o kadar seyrek alinir (saniyede yaklasik 5-15 kare)
+        // Buyuk alani kucultmek islemciyi yorar: ne kadar surduyse sonraki kare o kadar seyrek alinir (saniyede yaklasik 5-15 kare; akicida sinir yok, 60'a kadar)
         if (aynaVar && aynaSaat.ElapsedMilliseconds < aynaSira) return;
         long basla = aynaSaat.ElapsedMilliseconds;
-        aynaVar = ayna.Al(alan, ayar.Metin("ayna_stil", "resim").ToLowerInvariant() == "yazi");
-        aynaSira = aynaSaat.ElapsedMilliseconds + Math.Min(300, (aynaSaat.ElapsedMilliseconds - basla) * 4);
+        string stil = ayar.Metin("ayna_stil", "resim").ToLowerInvariant(); ayna.Net = stil == "net";
+        aynaVar = ayna.Al(alan, stil == "yazi");
+        aynaSira = aynaSaat.ElapsedMilliseconds + (akici ? 0 : Math.Min(300, (aynaSaat.ElapsedMilliseconds - basla) * 4));
         if (aynaVar == aynaHata) { aynaHata = !aynaVar; Yol.Log("Ayna: " + (aynaVar ? "goruntu geldi" : "goruntu alinamiyor, dock modu")); }
     }
+
+    [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
+    [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint ms);
+    bool inceAdim; bool akici { get { return ayar.Metin("ayna_hiz", "normal").ToLowerInvariant() == "akici"; } }
 
     void CizimDongusu()
     {
@@ -1868,7 +1982,10 @@ class Uygulama : ApplicationContext
                 ekran = yeni;
             }
             catch (Exception e) { Yol.Log("cizim: " + e.Message); Thread.Sleep(1000); }
-            Thread.Sleep((int)Math.Max(10, (dalga.Acik || sayfa == Sayfa.Ayna ? 60 : 100) - sw.ElapsedMilliseconds));
+            // Akicida Windows'un 15 ms'lik uyku adimi kabadir; ince adim yalnizca o sirada acik
+            bool ince = sayfa == Sayfa.Ayna && kademe == 0 && akici;
+            if (ince != inceAdim) { inceAdim = ince; if (ince) timeBeginPeriod(1); else timeEndPeriod(1); }
+            Thread.Sleep((int)Math.Max(ince ? 2 : 10, (ince ? 16 : dalga.Acik || sayfa == Sayfa.Ayna ? 60 : 100) - sw.ElapsedMilliseconds));
         }
     }
 
@@ -2113,7 +2230,7 @@ static class Program
     public static readonly EventWaitHandle AyarIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniAyar");
     public static readonly EventWaitHandle KoruyucuIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniKoruyucu");
     // Ayar paneli ile uygulama arasinda
-    public static readonly EventWaitHandle PanelIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniPanel"), YukleIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniYukle"),
+    public static readonly EventWaitHandle PanelIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniPanel"), YukleIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniYukle"), GecisIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniGecis"),
         TusBirakIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniTusBirak"), TusKurIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniTusKur");
 
     // Bekci: uygulama nasil kapanirsa kapansin son kare ekranda takili kalmaz. Cokme ise uygulamayi yeniden baslatir,

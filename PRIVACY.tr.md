@@ -48,7 +48,7 @@ Her şey yalnızca senin bilgisayarında saklanır:
 
 ## Seçimlerin
 
-- **Verilerini görmek ya da değiştirmek:** tepsi simgesine tıkla ya da sağ tıklayıp **Ayar dosyası > Not Defteri'nde aç** seç.
+- **Verilerini görmek ya da değiştirmek:** tepsi simgesine tıkla. Ayar dosyası **Tüm ayarlar > Genel**'den açılır.
 - **Ayna modu:** ayarlarda **Dock modu**'nu seç. Uygulama artık ekrana bakmaz.
 - **Hava durumu:** ayarlarda **Konumu sil** seç.
 - **Takvim:** ayarlardaki takvim bağlantısını sil.

@@ -48,18 +48,19 @@ class Panel : Window
 
     static string D(string tr, string en) { return Kurulum.Dil(tr, en); }
     Ayar ayar = Ayar.Oku();
-    readonly Grid kok, govde; readonly Image ekran; readonly TextBlock yok;
+    readonly Grid kok, govde; readonly Image ekran; readonly TextBlock yok, etiket; readonly StackPanel koruma;
     readonly WriteableBitmap resim = new WriteableBitmap(128, 64, 96, 96, PixelFormats.BlackWhite, null);
     readonly byte[] kare = new byte[1024]; readonly DateTime acilis = DateTime.UtcNow;
     TextBlock not; bool anaSayfa, seciliyor, kapaniyor; Action geri;
 
     Panel()
     {
-        Title = D("Dock Ekranı", Yol.AD); Width = 360; Height = 524; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true;
+        Title = D("Dock Ekranı", Yol.AD); Width = 360; Height = 540; WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true;
         WindowStartupLocation = WindowStartupLocation.Manual; Yerles();
         using (var k = Assembly.GetExecutingAssembly().GetManifestResourceStream("Panel.xaml")) kok = (Grid)XamlReader.Load(k);
         Renkler(); Content = kok;
-        govde = (Grid)kok.FindName("Govde"); ekran = (Image)kok.FindName("Ekran"); yok = (TextBlock)kok.FindName("Yok");
+        govde = (Grid)kok.FindName("Govde"); ekran = (Image)kok.FindName("Ekran"); yok = (TextBlock)kok.FindName("Yok"); etiket = (TextBlock)kok.FindName("Etiket"); koruma = (StackPanel)kok.FindName("Koruma");
+        var ks = Simge("\uEA18", 12); ks.Margin = new Thickness(0, 1, 5, 0); ks.SetResourceReference(TextBlock.ForegroundProperty, "Soluk"); koruma.Children.Add(ks); koruma.Children.Add(Yazi(D("OLED koruması açık", "Burn-in protection on"), true));
         ekran.Source = resim; AutomationProperties.SetName(ekran, D("Dock ekranının canlı görüntüsü", "Live picture of the dock screen"));
         yok.Text = D("Dock bulunamadı. USB kablosunu kontrol et.", "Base station not found. Check the USB cable.");
         var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(70) }; t.Tick += delegate { Canli(); }; t.Start(); Canli();
@@ -87,10 +88,48 @@ class Panel : Window
     }
     void Canli()
     {
+        var o = ornek; double sn = (DateTime.UtcNow - ornekBas).TotalSeconds;
+        if (o != null && DateTime.UtcNow < ornekSon)
+        {
+            try { using (var b = o(sn)) resim.WritePixels(new Int32Rect(0, 0, 128, 64), Cizer.Paketle(b, 0, 0), 16, 0); } catch (Exception e) { Yol.Log("Ornek: " + e.Message); ornek = null; }
+            etiket.Text = ornekAd; koruma.Visibility = yok.Visibility = Visibility.Collapsed; ekran.Visibility = Visibility.Visible; return;
+        }
+        ornek = null; koruma.Visibility = Visibility.Visible; etiket.Text = D("Dock'ta şu an", "On the dock now");
         bool var = Ortak.Oku(kare); resim.WritePixels(new Int32Rect(0, 0, 128, 64), kare, 16, 0);
         bool goster = var || (DateTime.UtcNow - acilis).TotalSeconds < 2;
         yok.Visibility = goster ? Visibility.Collapsed : Visibility.Visible; ekran.Visibility = goster ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    // ---- Ornek: fare bir kutunun ustundeyken ya da kutu degisince o ekranin nasil gorunecegi onizlemede oynar. Dock'a gonderilmez.
+    Func<double, System.Drawing.Bitmap> ornek; string ornekAd; DateTime ornekBas, ornekSon;
+    static readonly DateTime AN = new DateTime(2026, 12, 27, 20, 28, 0);
+    void OrnekGoster(string k, bool acik, bool surekli)
+    {
+        var c = new Cizer(Ayar.Bos()); var u = DateTime.UtcNow;
+        var ku = new Kulaklik { Okundu = true, Bagli = true, Pil = 6, YuvaPil = 3, Anc = 2, Ses = 72 };
+        Func<Durum> Y = () => new Durum { Sis = Sistem.Ornek(), Sarki = new Sarki(), Kulak = ku, Bil = new Bildirim() };
+        Func<Durum, global::Sayfa, Func<double, System.Drawing.Bitmap>> C = (d, s) => sn => c.Ciz(s, AN.AddSeconds(sn), 1 + sn, d);
+        Func<double, System.Drawing.Bitmap> yeni = C(Y(), global::Sayfa.Sistem); string ad = "";
+        if (k == "alanlar") { ad = D("Örnek: CPU ekranı", "Example: CPU screen"); c = new Cizer(ayar); yeni = C(Y(), global::Sayfa.Sistem); }
+        else if (k == "muzik")
+        {
+            ad = acik ? D("Örnek: müzik çalarken", "Example: while music plays") : D("Kapalı: müzikte de bu ekran kalır", "Off: this screen stays during music");
+            if (acik) yeni = sn => { var d = Y(); d.Sarki = new Sarki { Ad = D("Örnek Şarkı", "Sample Song"), Sanatci = D("Örnek Sanatçı", "Sample Artist"), Caliyor = true, Konum = TimeSpan.FromSeconds(83), Sure = TimeSpan.FromSeconds(225) };
+                d.Dalga = new float[10]; for (int i = 0; i < 10; i++) d.Dalga[i] = (float)(.55 + .4 * Math.Sin(sn * (5 + i % 4) + i * 1.7)); return c.Ciz(global::Sayfa.Muzik, AN, 1, d); };
+        }
+        else if (k == "fps") { ad = acik ? D("Örnek: tam ekran oyunda", "Example: in a full-screen game") : D("Kapalı: oyunda FPS yerine RAM", "Off: RAM instead of FPS in games"); if (acik) { var d = Y(); d.Fps = 144; yeni = C(d, global::Sayfa.Sistem); } }
+        else if (k == "hava") { ad = acik ? D("Örnek: saat başı 1 dakika", "Example: one minute every hour") : D("Kapalı: saat başında da bu ekran kalır", "Off: this screen stays on the hour"); if (acik) { var d = Y(); d.Hv = new Hava { Derece = 24, EnAz = 17, EnCok = 27, Kod = 0 }; d.Hv.Ornek(); yeni = C(d, global::Sayfa.Hava); } }
+        else if (k == "bildirimler") { ad = acik ? D("Örnek: solda ikon ve bildirim sayısı", "Example: icon and count on the left") : D("Kapalı: solda ikon ve sayı yok", "Off: no icon and count on the left"); if (acik) { var d = Y(); d.Bil = new Bildirim { Toplam = 3, Ikon = "whatsapp" }; yeni = C(d, global::Sayfa.Sistem); } }
+        else if (k == "takvim") { ad = D("Örnek: toplantıya 5 dakika kala", "Example: 5 minutes before a meeting"); var d = Y(); d.Top = new Etkinlik { Ad = D("Haftalık toplantı", "Weekly meeting"), Bas = AN.ToUniversalTime().AddSeconds(272) }; yeni = C(d, global::Sayfa.Toplanti); }
+        else if (k == "kedi")
+        {
+            int dk = Sayi("sadelesme_dk", 3, 1, 10); ad = acik ? D("Örnek: " + dk + " dakika dokunmayınca", "Example: after " + dk + " min without input") : D("Kapalı: saat tek başına gezer", "Off: the clock drifts alone");
+            yeni = sn => c.BostaCiz(AN.AddSeconds(4 + sn), false, null, acik ? KediHal.Yuru : KediHal.Yok);
+        }
+        if (ornek == null || ornekAd != ad) ornekBas = u;
+        ornek = yeni; ornekAd = ad; ornekSon = surekli ? DateTime.MaxValue : u.AddSeconds(5); Canli();
+    }
+    void OrnekBirak() { if (ornekSon == DateTime.MaxValue) ornekSon = DateTime.UtcNow.AddMilliseconds(400); }
 
     // ---- Kayit: degisiklikler toplanir, kisa bir an sonra hepsi birden yazilir
     readonly Dictionary<string, string> bekleyen = new Dictionary<string, string>(); readonly DispatcherTimer yaz = new DispatcherTimer();
@@ -146,7 +185,7 @@ class Panel : Window
     }
     void Sayfa(string baslik, Action geriGit, Action<StackPanel> doldur)
     {
-        anaSayfa = false; geri = geriGit; Tusler(false);
+        anaSayfa = false; geri = geriGit; ornek = null; Tusler(false);
         var d = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
         var u = new DockPanel { Margin = new Thickness(10, 0, 10, 6) }; DockPanel.SetDock(u, Yan.Top); d.Children.Add(u);
         var g = Ad(Dugme(Simge("\uE72B", 14), "Duz", geriGit), D("Geri", "Back")); u.Children.Add(g);
@@ -162,36 +201,53 @@ class Panel : Window
     bool Aynada { get { return M("mod", "dock").ToLowerInvariant() == "ayna"; } }
     void AnaSayfa()
     {
-        anaSayfa = true; geri = null; not = null; Tusler(false);
-        var d = new DockPanel { Margin = new Thickness(16, 12, 16, 0) };
+        anaSayfa = true; geri = null; not = null; ornek = null; Tusler(false);
+        var d = new DockPanel { Margin = new Thickness(16, 10, 16, 0) };
         var m = Secim("mod", new[] { D("Dock modu", "Dock mode"), D("Ayna modu", "Mirror mode") }, Aynada ? 1 : 0, n => { Degis("mod", n == 1 ? "ayna" : "dock", 0); AltKisim(); });
         DockPanel.SetDock(m, Yan.Top); d.Children.Add(m);
         var alt = new DockPanel { Margin = new Thickness(0, 4, -8, 6) }; DockPanel.SetDock(alt, Yan.Bottom); d.Children.Add(alt);
         var t = new StackPanel { Orientation = Orientation.Horizontal }; t.Children.Add(Yazi(D("Tüm ayarlar", "All settings"), false)); var ok = Simge("\uE76C", 10); ok.Margin = new Thickness(6, 1, 0, 0); t.Children.Add(ok);
         var tum = Ad(Dugme(t, "Duz", () => Tumu(true)), D("Tüm ayarlar", "All settings")); DockPanel.SetDock(tum, Yan.Right); alt.Children.Add(tum);
-        var kor = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center }; var ks = Simge("\uEA18", 13); ks.Margin = new Thickness(0, 1, 6, 0); ks.SetResourceReference(TextBlock.ForegroundProperty, "Soluk"); kor.Children.Add(ks); kor.Children.Add(Yazi(D("OLED koruması açık", "Burn-in protection on"), true)); alt.Children.Add(kor);
+        var c = new StackPanel { Orientation = Orientation.Horizontal }; var cs = Simge("\uE7E8", 13); cs.Margin = new Thickness(0, 1, 7, 0); c.Children.Add(cs); c.Children.Add(Yazi(D("Çıkış", "Exit"), false));
+        var cik = Ad(Dugme(c, "Duz", CikisSayfa), D("Çıkış", "Exit")); cik.HorizontalAlignment = HorizontalAlignment.Left; cik.Margin = new Thickness(-8, 0, 0, 0); alt.Children.Add(cik);
         altKisim = new Grid { Margin = new Thickness(0, 12, 0, 0) }; d.Children.Add(altKisim); AltKisim(); Goster(d, false);
     }
     Grid altKisim;
+    // Cikinca dock'un kendi ekrani geri gelir ve o ekranin yanma korumasi yoktur; bu yuzden once sorulur
+    void CikisSayfa()
+    {
+        Sayfa(D("Çıkış", "Exit"), AnaSayfa, p =>
+        {
+            p.Children.Add(Kutu(Satir("\uEA18", D("OLED koruması da kapanır", "Burn-in protection stops too"), D("Dock kendi ekranına döner ve o ekran hep aynı kalabilir.", "The dock returns to its own screen, which may stay the same all day."))));
+            if (!Kurulum.Tasinir || Kurulum.Magaza) { var y = Yazi(D("Başlat menüsünden yeniden açabilirsin.", "You can open the app again from the Start menu."), true); y.Margin = new Thickness(2, 2, 2, 12); p.Children.Add(y); }
+            var v = Dugme(D("Açık kalsın", "Keep it running"), "Ana", AnaSayfa); v.Margin = new Thickness(0, 0, 0, 6); p.Children.Add(v);
+            var c = Dugme(D("Uygulamadan çık", "Exit the app"), "Kart", () => { Kaydet(); Program.KapatIste.Set(); }); c.Height = 40; p.Children.Add(c);
+        });
+    }
     void AltKisim() { altKisim.Children.Clear(); altKisim.Children.Add(Aynada ? AynaKismi() : DockKismi()); }
 
     UIElement DockKismi()
     {
         var g = new UniformGrid { Columns = 3, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(-4) };
-        Action<FrameworkElement, string, bool, Action<ToggleButton>> K = (simge, ad, acik, a) =>
+        Action<FrameworkElement, string, string, string, bool, Action<ToggleButton>> K = (simge, ad, nezaman, k, acik, a) =>
         {
             var ic = new DockPanel(); simge.HorizontalAlignment = HorizontalAlignment.Left; simge.VerticalAlignment = VerticalAlignment.Top; DockPanel.SetDock(simge, Yan.Top); ic.Children.Add(simge);
-            ic.Children.Add(new TextBlock { Text = ad, FontSize = 12, VerticalAlignment = VerticalAlignment.Bottom, TextTrimming = TextTrimming.CharacterEllipsis });
-            var t = Ad(new ToggleButton { Style = (Style)S("Kutucuk"), Content = ic, IsChecked = acik, Margin = new Thickness(4) }, ad); Degisince(t, () => a(t)); g.Children.Add(t);
+            var y = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom }; y.Children.Add(new TextBlock { Text = ad, FontSize = 12.5, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis });
+            y.Children.Add(new TextBlock { Text = nezaman, FontSize = 11, Opacity = .85, TextTrimming = TextTrimming.CharacterEllipsis }); ic.Children.Add(y);
+            var t = Ad(new ToggleButton { Style = (Style)S("Kutucuk"), Content = ic, IsChecked = acik, Margin = new Thickness(4) }, ad); AutomationProperties.SetHelpText(t, nezaman);
+            Degisince(t, () => { a(t); if (anaSayfa) OrnekGoster(k, t.IsChecked == true, t.IsMouseOver); });
+            var bekle = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) }; bekle.Tick += delegate { bekle.Stop(); if (t.IsMouseOver) OrnekGoster(k, t.IsChecked == true, true); };
+            t.MouseEnter += delegate { bekle.Start(); }; t.MouseLeave += delegate { bekle.Stop(); OrnekBirak(); };
+            g.Children.Add(t);
         };
         Func<string, Action<ToggleButton>> A = k => t => Degis(k, t.IsChecked == true ? "evet" : "hayir", 0);
-        K(Simge("\uEC4F", 20), D("Müzik", "Music"), Acik("muzik"), A("muzik"));
-        K(Simge("\uE7FC", 20), D("Oyunda FPS", "Game FPS"), Acik("fps"), A("fps"));
-        bool yer = M("hava_enlem", "") != "";
-        K(Simge("\uE753", 20), D("Hava", "Weather"), yer && Acik("hava"), t => { if (!yer) { Degis("hava", "evet", 0); HavaSayfa(AnaSayfa); } else A("hava")(t); });
-        K(Simge("\uEA8F", 20), D("Bildirim", "Notifications"), Acik("bildirimler"), A("bildirimler"));
-        K(Simge("\uE787", 20), D("Takvim", "Calendar"), M("takvim", "") != "", t => { t.IsChecked = M("takvim", "") != ""; TakvimSayfa(AnaSayfa); });
-        K(Kedi(), D("Kedi", "Cat"), Acik("kedi"), A("kedi"));
+        K(Simge("\uEC4F", 20), D("Müzik", "Music"), D("Çalarken", "When playing"), "muzik", Acik("muzik"), A("muzik"));
+        K(Simge("\uE7FC", 20), "FPS", D("Oyunda", "In games"), "fps", Acik("fps"), A("fps"));
+        bool yer = M("hava_enlem", "") != "", tak = M("takvim", "") != "";
+        K(Simge("\uE753", 20), D("Hava", "Weather"), yer ? D("Saat başı", "Every hour") : D("Konum seç", "Pick a city"), "hava", yer && Acik("hava"), t => { if (!yer) { Degis("hava", "evet", 0); HavaSayfa(AnaSayfa); } else A("hava")(t); });
+        K(Simge("\uEA8F", 20), D("Bildirim", "Notifications"), D("Sol kenarda", "On the left"), "bildirimler", Acik("bildirimler"), A("bildirimler"));
+        K(Simge("\uE787", 20), D("Takvim", "Calendar"), tak ? D("5 dk kala", "5 min before") : D("Bağlantı ekle", "Add a link"), "takvim", tak, t => { t.IsChecked = tak; TakvimSayfa(AnaSayfa); });
+        K(Kedi(), D("Kedi", "Cat"), D("Boştayken", "When idle"), "kedi", Acik("kedi"), A("kedi"));
         return g;
     }
     static FrameworkElement Kedi()
@@ -201,21 +257,24 @@ class Panel : Window
         var p = new System.Windows.Shapes.Path { Data = g, Height = 20 }; p.SetBinding(System.Windows.Shapes.Shape.FillProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(ToggleButton), 1) }); return p;
     }
 
+    static readonly string[] STIL = { "resim", "net", "yazi" };
     UIElement AynaKismi()
     {
         var p = new StackPanel(); var alan = Ayna.Oku(M("ayna_alan", ""));
         var ic = new StackPanel { Orientation = Orientation.Horizontal }; var i = Simge("\uE7A8", 16); i.Margin = new Thickness(0, 0, 10, 0); ic.Children.Add(i); ic.Children.Add(Yazi(alan.IsEmpty ? D("Ekrandan alan seç", "Select an area on screen") : D("Başka alan seç", "Select another area"), false));
         p.Children.Add(Ad(Dugme(ic, "Ana", AlanSecimi), D("Ekrandan alan seç", "Select an area on screen")));
-        var y = Yazi(alan.IsEmpty ? D("Dock'ta görünecek yeri çiz. Seçene kadar dock modu görünür.", "Draw the area to show on the dock. Until then the dock mode stays.")
+        var y = Yazi(alan.IsEmpty ? D("Çerçeveyi dock'ta görünecek yere taşı. Seçene kadar dock modu görünür.", "Move the frame over what the dock should show. Until then the dock mode stays.")
             : D("Seçili alan ", "Selected area ") + alan.Width + " × " + alan.Height + D(". Küçük alan daha net görünür.", ". Smaller areas look sharper."), true); y.Margin = new Thickness(2, 8, 2, 14); p.Children.Add(y);
-        p.Children.Add(Secim("stil", new[] { D("Resim", "Picture"), D("Yazı ve rakam", "Text and numbers") }, M("ayna_stil", "resim").ToLowerInvariant() == "yazi" ? 1 : 0, n => Degis("ayna_stil", n == 1 ? "yazi" : "resim", 0)));
+        p.Children.Add(Secim("stil", new[] { D("Resim", "Picture"), D("Net video", "Clear video"), D("Yazı", "Text") }, Math.Max(0, Array.IndexOf(STIL, M("ayna_stil", "resim").ToLowerInvariant())), n => Degis("ayna_stil", STIL[n], 0)));
+        var h = Secim("hiz", new[] { D("Normal", "Normal"), D("Akıcı", "Smooth") }, M("ayna_hiz", "normal").ToLowerInvariant() == "akici" ? 1 : 0, n => Degis("ayna_hiz", n == 1 ? "akici" : "normal", 0)); h.Margin = new Thickness(0, 8, 0, 0); p.Children.Add(h);
+        var ha = Yazi(D("Akıcı: saniyede olabildiğince çok kare gösterir, bu yüzden işlemciyi yorabilir.", "Smooth: shows as many frames per second as it can, so it can use a lot more CPU."), true); ha.Margin = new Thickness(2, 6, 2, 0); p.Children.Add(ha);
         var z = Yazi(D("Uyarılar ve hava tuşu bu modda da çalışır.", "Alerts and the weather key work in this mode too."), true); z.Margin = new Thickness(2, 8, 2, 0); p.Children.Add(z);
         return p;
     }
     void AlanSecimi()
     {
         seciliyor = true; Kaydet(); Hide();
-        try { var r = AlanSec.Sec(); if (!r.IsEmpty) { Degis("ayna_alan", Ayna.Yaz(r), 0); Degis("mod", "ayna", 0); Kaydet(); } }
+        try { bool kilit = M("ayna_oran", "kilitli").ToLowerInvariant() != "serbest"; var r = AlanSec.Sec(Ayna.Oku(M("ayna_alan", "")), ref kilit); if (!r.IsEmpty) { Degis("ayna_oran", kilit ? "kilitli" : "serbest", 0); Degis("ayna_alan", Ayna.Yaz(r), 0); Degis("mod", "ayna", 0); Kaydet(); } }
         catch (Exception e) { Yol.Log("Alan secimi: " + e); }
         Show(); OneGel(); AltKisim();
         Dispatcher.BeginInvoke((Action)delegate { seciliyor = false; }, DispatcherPriority.ApplicationIdle);
@@ -232,11 +291,38 @@ class Panel : Window
             N("\uEA18", D("OLED koruması", "Burn-in protection"), KorumaSayfa); N("\uE765", D("Tuşlar", "Shortcuts"), TusSayfa); N("\uE713", D("Genel", "General"), GenelSayfa);
         });
     }
+    // Sicaklik yalnizca bu bilgisayarda o an gercekten okunabiliyorsa secenek olur
+    void AlanSecici(StackPanel yer, int cpuIsi, int gpuIsi)
+    {
+        while (yer.Children.Count > 1) yer.Children.RemoveAt(1);
+        var g = new UniformGrid { Rows = 1, Margin = new Thickness(-3, 8, -3, 2) }; yer.Children.Add(g);
+        var kod = new List<string>(); foreach (string s in Sistem.Alanlar) if (s != "cpu_isi" && s != "gpu_isi" || (s == "cpu_isi" ? cpuIsi : gpuIsi) > 0) kod.Add(s);
+        var ad = new List<string>(); foreach (string s in kod) ad.Add(s.Substring(0, 3).ToUpperInvariant() + (s.EndsWith("_isi") ? " °C" : " %"));
+        var secili = Sistem.AlanSec(ayar);
+        for (int i = 0; i < 3; i++)
+        {
+            int n = i, s = kod.IndexOf(secili[i]); if (s < 0) s = kod.IndexOf(secili[i].Substring(0, 3));
+            var l = Ad(Liste(ad, s, x =>
+            {
+                var y = Sistem.AlanSec(ayar); int b = Array.IndexOf(y, kod[x]); if (b >= 0) y[b] = y[n]; y[n] = kod[x];      // baska alandaysa yer degistirirler
+                Degis("alanlar", string.Join(", ", y), 0); OrnekGoster("alanlar", true, false); Dispatcher.BeginInvoke((Action)(() => AlanSecici(yer, cpuIsi, gpuIsi)));
+            }), (n + 1) + D(". alan", ". slot")); l.Margin = new Thickness(3, 0, 3, 0); g.Children.Add(l);
+        }
+    }
+
     void EkranSayfa(Action don)
     {
         Sayfa(D("Ekranlar", "Screens"), don, p =>
         {
+            var al = new StackPanel(); al.Children.Add(Satir("\uE950", D("CPU ekranı", "CPU screen"), D("Üç alanda ne görünsün?", "What to show in the three slots"))); p.Children.Add(Kutu(al));
+            AlanSecici(al, 0, 0);
+            new Thread(delegate()
+            {
+                int c = 0, g = 0; try { c = Isi.Cpu(); g = new Sistem(ayar).GpuIsiOku(); } catch (Exception) { }
+                Dispatcher.BeginInvoke((Action)delegate { if (c > 0 || g > 0) AlanSecici(al, c, g); });
+            }) { IsBackground = true }.Start();
             p.Children.Add(Anahtar("\uEC4F", D("Çalan şarkı", "Now playing"), null, "muzik"));
+            p.Children.Add(Anahtar("\uE8B2", D("Filmi müzikten ayır", "Tell films from music"), D("Film ve dizide CPU ekranı kalır", "The CPU screen stays during films"), "film_ayir"));
             p.Children.Add(Anahtar("\uE8B9", D("Albüm kapağı", "Album cover"), D("Şarkı değişince birkaç saniye", "For a few seconds on a new song"), "kapak"));
             p.Children.Add(Anahtar("\uE9E9", D("Ekolayzır", "Equalizer"), D("Ses göstergesi müziğe göre oynar", "The volume bar moves with the music"), "ekolayzir"));
             p.Children.Add(Anahtar("\uE7FC", D("Oyunda FPS", "FPS in games"), D("Tam ekran oyunlarda", "In full-screen games"), "fps"));
@@ -379,6 +465,10 @@ class Panel : Window
             korKutu = T("\uE708", D("Koruyucu", "Screensaver"), "koruyucu_tusu"); korKutu.Visibility = iki ? Visibility.Collapsed : Visibility.Visible;
             p.Children.Add(Anahtar(null, D("Hava tuşuna iki kez basınca ekran koruyucu", "Double-press Weather for the screensaver"), null, iki, b => { Degis("koruyucu_tusu", b ? "2x" : "yok", 0); korKutu.Visibility = b ? Visibility.Collapsed : Visibility.Visible; tusDugme["koruyucu_tusu"].Content = TusAdi(""); }));
             p.Children.Add(korKutu);
+            var bas = Yazi(D("Şimdi dock'ta göster", "Show on the dock now"), true); bas.Margin = new Thickness(2, 10, 0, 6); p.Children.Add(bas);
+            var g = new UniformGrid { Rows = 1, Margin = new Thickness(-3, 0, -3, 0) }; p.Children.Add(g);
+            Action<string, EventWaitHandle> G = (ad, o) => { var b = Ad(Dugme(ad, "Kart", () => o.Set()), ad + D(", şimdi göster", ", show now")); b.Margin = new Thickness(3, 0, 3, 0); b.Padding = new Thickness(4, 0, 4, 0); g.Children.Add(b); };
+            G(D("Hava", "Weather"), Program.HavaIste); G(D("Müzik / CPU", "Music / CPU"), Program.GecisIste); G(D("Koruyucu", "Screensaver"), Program.KoruyucuIste);
         });
     }
     void Tuslar(object o, KeyEventArgs e)
@@ -431,6 +521,11 @@ class Panel : Window
                     var li = Ad(Liste(l, s, i => Degis("ekran_karti", i == 0 ? "" : l[i], 0)), D("Ekran kartı", "Graphics card")); li.Margin = new Thickness(0, 8, 0, 2); yer.Children.Add(li);
                 });
             }) { IsBackground = true }.Start();
+            var dg = new UniformGrid { Rows = 1, Margin = new Thickness(-3, 0, -3, 6) }; p.Children.Add(dg);
+            Action<string, Action> B = (ad, a) => { var b = Dugme(ad, "Kart", a); b.Margin = new Thickness(3, 0, 3, 0); b.Padding = new Thickness(4, 0, 4, 0); dg.Children.Add(b); };
+            B(D("Ayar dosyasını aç", "Open settings file"), () => { Kaydet(); try { Process.Start("notepad.exe", "\"" + Yol.Dosya(Yol.AYAR) + "\""); } catch (Exception e) { Soyle(e.Message); } });
+            B(D("Yeniden yükle", "Reload it"), () => { ayar = Ayar.Oku(); Program.YukleIste.Set(); GenelSayfa(don); Soyle(D("Ayar dosyası yeniden okundu.", "Settings file read again.")); });
+            if (!Kurulum.Tasinir) { var k = Dugme(D("Uygulamayı kaldır…", "Uninstall the app…"), "Kart", () => { Kaydet(); if (Kurulum.Kaldir(false)) Program.KapatIste.Set(); }); k.Margin = new Thickness(0, 0, 0, 6); p.Children.Add(k); }
             var v = Yazi(D("Sürüm ", "Version ") + Assembly.GetExecutingAssembly().GetName().Version.ToString(3), true); v.Margin = new Thickness(2, 4, 0, 0); p.Children.Add(v);
         });
     }
@@ -440,7 +535,9 @@ class Panel : Window
     {
         Action don = () => { };
         var l = new[] { new KeyValuePair<string, Action>("ana", AnaSayfa), new KeyValuePair<string, Action>("tumu", () => Tumu(true)), new KeyValuePair<string, Action>("ekranlar", () => EkranSayfa(don)), new KeyValuePair<string, Action>("uyarilar", () => UyariSayfa(don)), new KeyValuePair<string, Action>("hava", () => HavaSayfa(don)),
-            new KeyValuePair<string, Action>("takvim", () => TakvimSayfa(don)), new KeyValuePair<string, Action>("koruma", () => KorumaSayfa(don)), new KeyValuePair<string, Action>("tuslar", () => TusSayfa(don)), new KeyValuePair<string, Action>("genel", () => GenelSayfa(don)), new KeyValuePair<string, Action>("ayna", () => { bekleyen["mod"] = "ayna"; bekleyen["ayna_alan"] = "0,0,640,320"; AnaSayfa(); }) };
+            new KeyValuePair<string, Action>("takvim", () => TakvimSayfa(don)), new KeyValuePair<string, Action>("koruma", () => KorumaSayfa(don)), new KeyValuePair<string, Action>("tuslar", () => TusSayfa(don)), new KeyValuePair<string, Action>("genel", () => GenelSayfa(don)), new KeyValuePair<string, Action>("cikis", CikisSayfa),
+            new KeyValuePair<string, Action>("o-kedi", () => { AnaSayfa(); OrnekGoster("kedi", true, true); }), new KeyValuePair<string, Action>("o-kedisiz", () => OrnekGoster("kedi", false, true)), new KeyValuePair<string, Action>("o-muzik", () => OrnekGoster("muzik", true, true)), new KeyValuePair<string, Action>("o-fps", () => OrnekGoster("fps", true, true)), new KeyValuePair<string, Action>("o-hava", () => OrnekGoster("hava", true, true)),
+            new KeyValuePair<string, Action>("o-bildirim", () => OrnekGoster("bildirimler", true, true)), new KeyValuePair<string, Action>("o-takvim", () => OrnekGoster("takvim", true, true)), new KeyValuePair<string, Action>("o-alan", () => { bekleyen["alanlar"] = "cpu, cpu_isi, ram"; OrnekGoster("alanlar", true, true); }), new KeyValuePair<string, Action>("ayna", () => { bekleyen["mod"] = "ayna"; bekleyen["ayna_alan"] = "0,0,640,320"; AnaSayfa(); }) };
         int i = 0; var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) }; l[0].Value();
         t.Tick += delegate
         {

@@ -12,7 +12,8 @@ A small Windows tray app that turns the OLED screen on the SteelSeries **Arctis 
 
 - **Always:** clock, short date, ANC state, headset and spare battery, volume
 - **While music plays:** song, artist, progress and an equalizer that follows the sound
-- **When no music plays:** CPU, RAM and GPU load
+- **When no music plays:** CPU, RAM and GPU load. You can put CPU or GPU temperature in any of the three slots
+- **During films:** the CPU screen stays. Browsers report videos as music, so anything over 20 minutes or in full screen counts as a film
 - **In full-screen games:** FPS, CPU and GPU
 - **On the left:** notification count and the icon of the latest app (notification text is never read)
 - **For one minute every hour:** the weather, if you enter your location
@@ -35,9 +36,11 @@ Every one of them can be turned off. The weather key dismisses them early.
 Shows any part of your screen live on the base station: a video, a map, a progress bar, a counter.
 
 1. Click the tray icon and choose **Mirror mode**.
-2. Press **Select an area on screen** and draw the area. The base station shows the result while you draw.
+2. Press **Select an area on screen**. Drag the frame to move it, drag a corner or use the mouse wheel to resize it, then press **Use this area**. The base station shows the result live.
 
-The area keeps its proportions. If it leaves room, the clock and the headset battery appear beside or above it. **Picture** shows shades with dots; **Text and numbers** keeps only the writing and is easier to read. Small areas look sharper. Alerts and the weather key keep working.
+The frame keeps the shape of the base station screen, so the picture fills it. Click the lock button to choose any shape.
+
+The area keeps its proportions. If it leaves room, the clock and the headset battery appear beside or above it. **Picture** shows shades with dots; **Clear video** boosts contrast and edges so films and photos are easier to make out; **Text** keeps only the writing and is easier to read. **Smooth** shows as many frames per second as it can and can use a lot more CPU. Small areas look sharper. Alerts and the weather key keep working.
 
 The area belongs to a place on the screen, not to a window. Protected video, such as some streaming services, may appear black. The picture is only processed in memory; it is never saved or sent.
 
@@ -81,7 +84,7 @@ Click the tray icon next to the clock, or type Arctis in the Start menu. Windows
 
 ![Settings panel: dock mode, mirror mode and all settings](images/settings.png)
 
-The panel shows the base station screen live. Changes apply at once; there is no Save button.
+The panel shows the base station screen live. Point at a tile to see an example of its screen. Changes apply at once; there is no Save button. To close the app, choose **Exit** at the bottom.
 
 For the weather, open **All settings > Weather**, search for your city and pick it from the list.
 
@@ -91,9 +94,13 @@ Paste your calendar's secret iCal link under **All settings > Calendar** and pre
 
 Anyone who has this link can read your calendar, so do not share it. The app stores it only in `ArctisOledDashboard.ini` on your PC and never writes the link or event names to the log. All-day events are ignored.
 
+### Temperatures
+
+The temperature options appear under **All settings > Screens** only when your PC can report them. GPU temperature usually works by itself. Windows does not give apps the CPU temperature, so it is read from [Core Temp](https://www.alcpu.com/CoreTemp/) or [HWiNFO](https://www.hwinfo.com/) while one of them runs (in HWiNFO, turn on **Shared Memory Support**). This app installs no driver.
+
 ### FPS in games
 
-FPS is counted from Windows' own event records, so games are not touched. Windows only allows this for accounts in the **Performance Log Users** group. Right-click the tray icon, choose **Show FPS in games (allow)…**, approve the administrator prompt, then sign out and back in.
+FPS is counted from Windows' own event records, so games are not touched. Windows only allows this for accounts in the **Performance Log Users** group. In the settings panel open **All settings > Screens**, choose **Allow FPS once…**, approve the administrator prompt, then sign out and back in.
 
 The permission applies to every program running under your account. Without it, everything except FPS works. To undo it, run this in PowerShell as administrator:
 
@@ -132,7 +139,7 @@ All of them can be changed in the settings.
 
 ## Uninstalling
 
-Right-click the tray icon and choose **Uninstall…**, or use **Settings > Apps > Installed apps** in Windows. Your settings stay in the `ArctisOledDashboard` folder until you delete it.
+In the settings panel open **All settings > General** and choose **Uninstall the app…**, or use **Settings > Apps > Installed apps** in Windows. Your settings stay in the `ArctisOledDashboard` folder until you delete it.
 
 ## Building it yourself
 

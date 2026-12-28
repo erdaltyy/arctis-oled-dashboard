@@ -48,7 +48,7 @@ Songs, album covers, calendar events and notifications are only kept in memory w
 
 ## Your choices
 
-- **See or change your data:** click the tray icon, or right-click it and choose **Settings file > Open in Notepad**.
+- **See or change your data:** click the tray icon. The settings file opens from **All settings > General**.
 - **Mirror mode:** choose **Dock mode** in the settings. The app then no longer reads the screen.
 - **Weather:** choose **Remove location** in the settings.
 - **Calendar:** clear the calendar link in the settings.

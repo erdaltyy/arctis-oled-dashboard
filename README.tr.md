@@ -12,7 +12,8 @@ SteelSeries **Arctis Nova Pro Wireless** dock'unun küçük OLED ekranını kull
 
 - **Her zaman:** saat, kısa tarih, ANC durumu, kulaklık ve yedek batarya, ses seviyesi
 - **Müzik çalarken:** şarkı, sanatçı, ilerleme ve sese göre hareket eden ekolayzır
-- **Müzik yokken:** CPU, RAM ve GPU kullanımı
+- **Müzik yokken:** CPU, RAM ve GPU kullanımı. Üç alandan istediğine işlemci ya da ekran kartı sıcaklığını koyabilirsin
+- **Film izlerken:** CPU ekranı kalır. Tarayıcılar videoyu da müzik diye bildirdiği için 20 dakikadan uzun ya da tam ekran video film sayılır
 - **Tam ekran oyunda:** FPS, CPU ve GPU
 - **Solda:** bildirim sayısı ve son uygulamanın ikonu (bildirim metni okunmaz)
 - **Saat başı 1 dakika:** hava durumu (konumunu seçersen)
@@ -35,9 +36,11 @@ Hepsi tek tek kapatılabilir. Hava tuşuna basınca erken kapanırlar.
 Ekranının istediğin bir parçası dock'ta canlı görünür: video, harita, ilerleme çubuğu, sayaç.
 
 1. Tepsi simgesine tıkla, **Ayna modu**'nu seç.
-2. **Ekrandan alan seç**'e bas ve alanı çiz. Çizerken sonuç dock'ta hemen görünür.
+2. **Ekrandan alan seç**'e bas. Çerçeveyi sürükleyip taşı, köşesinden ya da fare tekerleğiyle büyüt, küçült, sonra **Bu alanı kullan**'a bas. Sonuç dock'ta canlı görünür.
 
-Alanın oranı bozulmaz. Yer kalırsa yanında ya da üstünde saat ve kulaklık pili durur. **Resim** tonları noktalarla gösterir; **Yazı ve rakam** yalnızca yazıyı bırakır, daha rahat okunur. Küçük alan daha net görünür. Uyarılar ve hava tuşu çalışmaya devam eder.
+Çerçeve dock ekranının oranını korur, görüntü ekranı tam doldurur. Kilit düğmesine basarsan istediğin şekli verebilirsin.
+
+Alanın oranı bozulmaz. Yer kalırsa yanında ya da üstünde saat ve kulaklık pili durur. **Resim** tonları noktalarla gösterir; **Net video** karşıtlığı ve kenarları güçlendirir, film ve fotoğraf daha kolay seçilir; **Yazı** yalnızca yazıyı bırakır, daha rahat okunur. **Akıcı** olabildiğince çok kare gösterir, işlemciyi yorabilir. Küçük alan daha net görünür. Uyarılar ve hava tuşu çalışmaya devam eder.
 
 Alan bir pencereye değil, ekrandaki yere bağlıdır. Bazı film sitelerindeki korumalı videolar siyah görünebilir. Görüntü yalnızca bellekte işlenir; kaydedilmez, gönderilmez.
 
@@ -81,7 +84,7 @@ Saatin yanındaki tepsi simgesine tıkla ya da Başlat menüsünde Arctis yaz. W
 
 ![Ayar paneli: dock modu, ayna modu ve bütün ayarlar](images/settings.tr.png)
 
-Panelin üstünde dock ekranı canlı görünür. Değişiklikler hemen uygulanır, Kaydet düğmesi yoktur.
+Panelin üstünde dock ekranı canlı görünür. Fareyi bir kutunun üstüne getirince o ekranın örneği oynar. Değişiklikler hemen uygulanır, Kaydet düğmesi yoktur. Uygulamayı kapatmak için alttaki **Çıkış**'a bas.
 
 Hava durumu için **Tüm ayarlar > Hava durumu**'nda şehrini ya da ilçeni arayıp listeden seç.
 
@@ -91,9 +94,13 @@ Takviminin gizli iCal bağlantısını **Tüm ayarlar > Takvim**'e yapıştırı
 
 Bu bağlantıya sahip olan herkes takvimini okuyabilir, kimseyle paylaşma. Uygulama onu yalnızca bilgisayarındaki `ArctisOledDashboard.ini` dosyasında tutar; bağlantıyı ve etkinlik adlarını kayda yazmaz. Tüm gün süren etkinlikler gösterilmez.
 
+### Sıcaklıklar
+
+Sıcaklık seçenekleri **Tüm ayarlar > Ekranlar** altında yalnızca bilgisayarın bu bilgiyi verebiliyorsa çıkar. Ekran kartı sıcaklığı çoğunlukla kendiliğinden okunur. Windows işlemci sıcaklığını uygulamalara vermez; [Core Temp](https://www.alcpu.com/CoreTemp/) ya da [HWiNFO](https://www.hwinfo.com/) açıkken onlardan okunur (HWiNFO'da **Shared Memory Support** açık olmalı). Bu uygulama sürücü kurmaz.
+
 ### Oyunda FPS
 
-FPS, Windows'un kendi olay kayıtlarından sayılır, oyuna dokunulmaz. Windows buna yalnızca **Performans Günlüğü Kullanıcıları** grubundaki hesaplarda izin verir. Tepsi simgesine sağ tıkla, **Oyunda FPS göster (izin ver)…** seç, yönetici onayını ver, sonra oturumu kapatıp aç.
+FPS, Windows'un kendi olay kayıtlarından sayılır, oyuna dokunulmaz. Windows buna yalnızca **Performans Günlüğü Kullanıcıları** grubundaki hesaplarda izin verir. Ayar panelinde **Tüm ayarlar > Ekranlar**'ı aç, **FPS için bir kez izin ver…** seç, yönetici onayını ver, sonra oturumu kapatıp aç.
 
 Bu izin hesabındaki bütün programlar için geçerlidir. İzin vermezsen FPS dışındaki her şey çalışır. Geri almak için yönetici PowerShell'de:
 
@@ -132,7 +139,7 @@ Hepsi ayarlardan değiştirilebilir.
 
 ## Kaldırma
 
-Tepsi simgesine sağ tıkla ve **Kaldır…** seç ya da Windows'ta **Ayarlar > Uygulamalar > Yüklü uygulamalar** listesinden kaldır. Ayarların, sen silene kadar `ArctisOledDashboard` klasöründe kalır.
+Ayar panelinde **Tüm ayarlar > Genel**'i aç, **Uygulamayı kaldır…** seç ya da Windows'ta **Ayarlar > Uygulamalar > Yüklü uygulamalar** listesinden kaldır. Ayarların, sen silene kadar `ArctisOledDashboard` klasöründe kalır.
 
 ## Kendin derlemek istersen
 
