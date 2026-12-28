@@ -1545,7 +1545,7 @@ class Uygulama : ApplicationContext
         if (Kurulum.Magaza)
         {
             // Store guncellerken uygulamayla birlikte bekcisi de kapanir: son kare ekranda donup yanmasin diye dock once birakilir
-            Kisayol.Kapaniyor = () => { dur = true; cizim.Join(1500); Yol.Log("Windows kapatiyor, dock " + (Dock.Birak() ? "birakildi" : "BIRAKILAMADI")); };
+            Kisayol.Kapaniyor = () => { dur = true; cizim.Join(1500); Yol.Log("Windows kapatiyor, dock " + (Dock.Birak() ? "birakildi" : "BIRAKILAMADI")); fps.Durdur(); tepsi.Visible = false; Environment.Exit(0); };   // hemen cikmazsa guncelleme yarim dakika bekler
             RegisterApplicationRestart("--oturum", 11);              // guncelleme bitince yeniden acil
             try { var iste = UserNotificationListener.Current.RequestAccessAsync(); } catch (Exception e) { Yol.Log("Bildirim izni: " + e.Message); }
         }
