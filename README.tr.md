@@ -30,6 +30,17 @@ Hepsi tek tek kapatılabilir. Hava tuşuna basınca erken kapanırlar.
 
 ![Bütün ekranlar ve adları](images/screens.tr.png)
 
+## Ayna modu
+
+Ekranının istediğin bir parçası dock'ta canlı görünür: video, harita, ilerleme çubuğu, sayaç.
+
+1. Tepsi simgesine tıkla, **Ayna modu**'nu seç.
+2. **Ekrandan alan seç**'e bas ve alanı çiz. Çizerken sonuç dock'ta hemen görünür.
+
+Alanın oranı bozulmaz. Yer kalırsa yanında ya da üstünde saat ve kulaklık pili durur. **Resim** tonları noktalarla gösterir; **Yazı ve rakam** yalnızca yazıyı bırakır, daha rahat okunur. Küçük alan daha net görünür. Uyarılar ve hava tuşu çalışmaya devam eder.
+
+Alan bir pencereye değil, ekrandaki yere bağlıdır. Bazı film sitelerindeki korumalı videolar siyah görünebilir. Görüntü yalnızca bellekte işlenir; kaydedilmez, gönderilmez.
+
 ## OLED koruması
 
 Ekran yanmasın diye koruma her zaman açıktır, kapatılamaz:
@@ -37,6 +48,7 @@ Ekran yanmasın diye koruma her zaman açıktır, kapatılamaz:
 - 3 dakika dokunulmazsa yalnızca yavaşça gezinen bir saat ve üstünde yürüyen küçük bir kedi kalır. Kedi müzikte dans eder, işlemci yorulunca terler, gece uyur. Uyarılar birkaç saniyeliğine saatin yerine geçebilir.
 - 30 dakika sonra ekran tamamen kararır. Bilgisayar kilitlenince hemen kararır. Uyarılar siyah ekranı hiçbir zaman açmaz.
 - Saat ile simgeler her yarım saatte bir yer değiştirir.
+- Ayna modunda noktaların en çok yaklaşık yarısı yanar. Aynı kalan parlak yerler 1 dakika sonra, sonra 5 dakikada bir kez daha kısılır. 10 dakika hiç değişmeyen görüntünün yerine gezen saat gelir.
 
 ## Kurulum
 
@@ -65,15 +77,17 @@ Virüs programın belirli bir tehdit adı söylüyorsa dosyayı çalıştırma v
 
 ## Ayarlar
 
-Saatin yanındaki tepsi simgesine çift tıkla ya da Başlat menüsünde Arctis yaz. Windows simgeyi **^** okunun arkasına gizleyebilir; oradan görev çubuğuna sürüklersen hep görünür.
+Saatin yanındaki tepsi simgesine tıkla ya da Başlat menüsünde Arctis yaz. Windows simgeyi **^** okunun arkasına gizleyebilir; oradan görev çubuğuna sürüklersen hep görünür.
 
-![Ayar penceresi](images/settings.tr.png)
+![Ayar paneli: dock modu, ayna modu ve bütün ayarlar](images/settings.tr.png)
 
-Hava durumu için şehrini ya da ilçeni arayıp listeden seç.
+Panelin üstünde dock ekranı canlı görünür. Değişiklikler hemen uygulanır, Kaydet düğmesi yoktur.
+
+Hava durumu için **Tüm ayarlar > Hava durumu**'nda şehrini ya da ilçeni arayıp listeden seç.
 
 ### Takvim
 
-Takviminin gizli iCal bağlantısını ayarlara yapıştırıp **Dene**'ye bas. Google Takvim'de bunu web sitesinde **Ayarlar > takvimin > Takvimi entegre et > iCal biçiminde gizli adres** altında bulursun. Outlook ve iCloud da takvimi yayımlayınca ya da paylaşınca benzer bir bağlantı verir.
+Takviminin gizli iCal bağlantısını **Tüm ayarlar > Takvim**'e yapıştırıp **Dene**'ye bas. Google Takvim'de bunu web sitesinde **Ayarlar > takvimin > Takvimi entegre et > iCal biçiminde gizli adres** altında bulursun. Outlook ve iCloud da takvimi yayımlayınca ya da paylaşınca benzer bir bağlantı verir.
 
 Bu bağlantıya sahip olan herkes takvimini okuyabilir, kimseyle paylaşma. Uygulama onu yalnızca bilgisayarındaki `ArctisOledDashboard.ini` dosyasında tutar; bağlantıyı ve etkinlik adlarını kayda yazmaz. Tüm gün süren etkinlikler gösterilmez.
 

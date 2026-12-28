@@ -4,7 +4,7 @@ English | [Türkçe](PRIVACY.tr.md)
 
 This policy covers **Dock OLED Dashboard** (Microsoft Store) and **Arctis OLED Dashboard** (GitHub). They are the same app, made by Kodpen.
 
-Last updated: December 28, 2026
+Last updated: December 29, 2026
 
 **In short:** the app has no account, no ads and no tracking, and it sends nothing to us. It only goes online for the weather and your calendar, and only if you set them up.
 
@@ -16,6 +16,7 @@ The app needs this information to draw the screen. It is not sent anywhere.
 |---|---|
 | Song, artist, progress and album cover of what is playing | Music screen |
 | Loudness of the sound your PC plays | Equalizer. The sound is only measured, never recorded. The microphone is not listened to |
+| The part of the screen you select, only in mirror mode | Showing it on the base station. The picture is only processed in memory, never saved. Only the position and size of the area are stored |
 | Number of notifications and the names of the apps that sent them | Count, app icon and the Claude alert. The app does not read the text of notifications |
 | CPU, memory and graphics card load, and graphics card names | System screen |
 | Name of the program in full screen and the times of its frames | FPS and the summary after a game |
@@ -47,10 +48,11 @@ Songs, album covers, calendar events and notifications are only kept in memory w
 
 ## Your choices
 
-- **See or change your data:** right-click the tray icon and choose **Settings** or **Settings file > Open in Notepad**.
-- **Weather:** choose **No location** in the settings.
+- **See or change your data:** click the tray icon, or right-click it and choose **Settings file > Open in Notepad**.
+- **Mirror mode:** choose **Dock mode** in the settings. The app then no longer reads the screen.
+- **Weather:** choose **Remove location** in the settings.
 - **Calendar:** clear the calendar link in the settings.
-- **Notifications:** turn off **Notification count** and **Alert when Claude notifies**, or remove the app's access to notifications in the Windows privacy settings.
+- **Notifications:** turn off **Notification count** and **Claude is waiting**, or remove the app's access to notifications in the Windows privacy settings.
 - **Album cover, equalizer and FPS:** turning them off in the settings also stops the app from reading them.
 - **Now playing:** turning it off removes the song from the screen. The app still checks what is playing, only in memory, so that the cat can dance.
 - **Delete everything:** uninstalling the Store version also deletes its settings and log. For the GitHub versions, delete the app's folder after uninstalling.

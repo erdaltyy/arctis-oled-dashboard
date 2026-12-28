@@ -30,11 +30,11 @@ using Windows.UI.Notifications.Management;
 [assembly: AssemblyProduct(Yol.AD)]
 [assembly: AssemblyDescription("https://github.com/erdaltyy/arctis-oled-dashboard")]
 [assembly: AssemblyCopyright("MIT License")]
-[assembly: AssemblyVersion("1.2.1.0")]
-[assembly: AssemblyFileVersion("1.2.1.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyFileVersion("1.3.0.0")]
 [assembly: AssemblyCompany("Kodpen")]
 
-enum Sayfa { Sistem, Logo, Muzik, Hava, Kapak, Uyari, Toplanti, Karne }
+enum Sayfa { Sistem, Logo, Muzik, Hava, Kapak, Uyari, Toplanti, Karne, Ayna }
 
 static class Yol
 {
@@ -579,7 +579,7 @@ class Hava
     }
 }
 
-class Durum { public Hava Hv; public Sistem Sis; public Sarki Sarki; public Kulaklik Kulak; public Bildirim Bil; public float[] Dalga; public int Fps; public Bitmap Kapak; public Uyari Uy; public Etkinlik Top; public Karne Kar; }
+class Durum { public Hava Hv; public Sistem Sis; public Sarki Sarki; public Kulaklik Kulak; public Bildirim Bil; public float[] Dalga; public int Fps; public Bitmap Kapak; public Uyari Uy; public Etkinlik Top; public Karne Kar; public Ayna Ayna; }
 
 // ---------------------------------------------------------------- Ekolayzir (bilgisayardan cikan ses; yalnizca anlik olculur, kaydedilmez)
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator { }
@@ -985,6 +985,7 @@ partial class Cizer
             g.TextRenderingHint = TextRenderingHint.SingleBitPerPixelGridFit;
             X0 = BildirimVar(d.Bil) ? 17 : 0;
             if (s == Sayfa.Kapak && d.Kapak != null) { KapakCiz(g, d.Kapak, an, gecen, d.Sarki); return b; }
+            if (s == Sayfa.Ayna && d.Ayna != null && d.Ayna.Nokta != null) { AynaCiz(g, d.Ayna, an, d); return b; }
             if (s == Sayfa.Uyari && d.Uy != null) UyariCiz(g, d.Uy, gecen);
             else if (s == Sayfa.Toplanti && d.Top != null) ToplantiCiz(g, d.Top, an, gecen);
             else if (s == Sayfa.Karne && d.Kar != null) KarneCiz(g, d.Kar);
@@ -1312,6 +1313,7 @@ class Dock
 {
     [DllImport("hid.dll", SetLastError = true)] static extern bool HidD_SetFeature(SafeFileHandle h, byte[] b, int n);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool WriteFile(SafeFileHandle h, byte[] b, int n, out int y, IntPtr o);
+    public bool Bagli { get { return tut != null; } }
     SafeFileHandle tut; byte[] onceki; DateTime tekrar = DateTime.MinValue; bool uyarildi;
 
     static SafeFileHandle Ac()
@@ -1498,22 +1500,38 @@ class Uygulama : ApplicationContext
         var y = Ayar.Oku();
         bool yer = y.Metin("hava_enlem", "") + "/" + y.Metin("hava_boylam", "") != ayar.Metin("hava_enlem", "") + "/" + ayar.Metin("hava_boylam", "");
         bool tak = y.Metin("takvim", "") != ayar.Metin("takvim", "");
+        Func<string, bool> F = k => y.Metin(k, "") != ayar.Metin(k, "");
+        bool tus = F("gecis_tusu") || F("hava_tusu") || F("koruyucu_tusu"), kart = F("ekran_karti");
+        if (F("mod") || F("ayna_alan")) Yol.Log("Mod: " + y.Metin("mod", "dock") + (y.Metin("ayna_alan", "") == "" ? "" : ", alan " + y.Metin("ayna_alan", "")));
         lock (kilit) { ayar = y; cizer = new Cizer(y); }
-        sistem.Yukle(y); muzik.KapakIste = y.Acik("kapak", true);
+        if (kart) sistem.Yukle(y);
+        muzik.KapakIste = y.Acik("kapak", true);
         if (tak) { takvim.Unut(); takvimIste = true; }
         if (yer) { hava.Unut(); havaIste = true; }
-        KisayolKur();
+        if (tus || tusBirakildi) KisayolKur();
         Yol.Log("Ayarlar yuklendi");
     }
 
-    bool ayarAcik;
+    // Ayar paneli ayri bir surec olarak acilir: 24 saat acik duran uygulama pencere kutuphanelerini bellekte tutmaz
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int pid);
+    Process panel; bool tusBirakildi;
     void AyarAc()
     {
-        if (ayarAcik) { foreach (Form f in Application.OpenForms) if (f is AyarPenceresi) f.Activate(); return; }
-        ayarAcik = true;
-        try { if (AyarPenceresi.Goster(sistem.Kartlar, KisayolBirak, KisayolKur)) AyarYukle(); else KisayolKur(); }
-        catch (Exception e) { Yol.Log("Ayar penceresi: " + e); KisayolKur(); }
-        finally { ayarAcik = false; }
+        try
+        {
+            if (panel != null && !panel.HasExited) { AllowSetForegroundWindow(panel.Id); Program.PanelIste.Set(); return; }
+            Program.PanelIste.Reset();
+            panel = Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--ayar " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
+            AllowSetForegroundWindow(panel.Id);
+        }
+        catch (Exception e) { Yol.Log("Ayar paneli: " + e.Message); }
+    }
+    // Panel ayari dosyaya yazar ve haber verir. Panelde tus secilirken genel kisayollar birakilir, yoksa basilan tus panele ulasmaz
+    void PanelDinle()
+    {
+        if (Program.YukleIste.WaitOne(0)) AyarYukle();
+        if (Program.TusBirakIste.WaitOne(0)) { KisayolBirak(); tusBirakildi = true; }
+        if (tusBirakildi && (Program.TusKurIste.WaitOne(0) || panel == null || panel.HasExited)) { tusBirakildi = false; KisayolKur(); }
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern int RegisterApplicationRestart(string arg, int bayrak);
@@ -1530,7 +1548,10 @@ class Uygulama : ApplicationContext
         var dosya = new ToolStripMenuItem(Kurulum.Dil("Ayar dosyası", "Settings file")); m.Items.Add(dosya);
         dosya.DropDownItems.Add(Kurulum.Dil("Not Defteri'nde aç", "Open in Notepad"), null, delegate { try { Process.Start("notepad.exe", "\"" + Yol.Dosya(Yol.AYAR) + "\""); } catch { } });
         dosya.DropDownItems.Add(Kurulum.Dil("Yeniden yükle", "Reload"), null, delegate { AyarYukle(); });
-        tepsi.DoubleClick += delegate { AyarAc(); };
+        // Panel acikken simgeye tiklamak onu kapatir (ilk sayfa odagi kaybedince kendisi kapanir); hemen yeniden acilmasin
+        bool panelVardi = false;
+        tepsi.MouseDown += delegate { panelVardi = panel != null && (!panel.HasExited || (DateTime.Now - panel.ExitTime).TotalMilliseconds < 400); };
+        tepsi.MouseUp += (o, e) => { if (e.Button == MouseButtons.Left) { if (panelVardi) Program.PanelIste.Set(); else AyarAc(); } };
         if (!Kurulum.FpsIzni) m.Items.Add(Kurulum.Dil("Oyunda FPS göster (izin ver)…", "Show FPS in games (allow)…"), null, delegate { new Thread(Kurulum.FpsIzniIste) { IsBackground = true }.Start(); });
         m.Items.Add(Kurulum.Dil("Kaldır…", "Uninstall…"), null, delegate { if (Kurulum.Kaldir(false)) Kapat(); }).Visible = !Kurulum.Tasinir;
         m.Items.Add(new ToolStripSeparator());
@@ -1552,7 +1573,7 @@ class Uygulama : ApplicationContext
         };
         // --kapat ile duzgun kapanma
         var kapatici = new System.Windows.Forms.Timer { Interval = 300 };
-        kapatici.Tick += delegate { if (Program.HavaIste.WaitOne(0)) HavaGoster(); if (Program.KoruyucuIste.WaitOne(0)) KoruyucuGoster(); if (Program.KapatIste.WaitOne(0)) { kapatici.Stop(); Kapat(); } else if (Program.AyarIste.WaitOne(0)) AyarAc(); };
+        kapatici.Tick += delegate { if (Program.HavaIste.WaitOne(0)) HavaGoster(); if (Program.KoruyucuIste.WaitOne(0)) KoruyucuGoster(); if (Program.KapatIste.WaitOne(0)) { kapatici.Stop(); Kapat(); } else { if (Program.AyarIste.WaitOne(0)) AyarAc(); PanelDinle(); } kapatici.Interval = panel != null && !panel.HasExited ? 50 : 300; };
         kapatici.Start();
         // Bilgisayar kilitlenince ekran hemen kararir
         Microsoft.Win32.SystemEvents.SessionSwitch += (o, e) =>
@@ -1758,13 +1779,30 @@ class Uygulama : ApplicationContext
         if (top != null && (topOne || fps.Deger == 0)) return Sayfa.Toplanti;    // oyunda yalnizca ilk ve son saniyelerde
         var kr = fps.Son;
         if (kr != null && kr != karneKapali && fps.Deger == 0 && (utc - kr.An).TotalSeconds < 20 && ayar.Acik("oyun_karnesi", true)) return Sayfa.Karne;
-        bool calar = ayar.Acik("muzik", true) && (utc - muzikSon).TotalSeconds < ayar.Sayi("muzik_bekleme", 5);
-        Sayfa ana = calar ? Sayfa.Muzik : Sayfa.Sistem;
+        bool calar = !aynaVar && ayar.Acik("muzik", true) && (utc - muzikSon).TotalSeconds < ayar.Sayi("muzik_bekleme", 5);
+        Sayfa ana = aynaVar ? Sayfa.Ayna : calar ? Sayfa.Muzik : Sayfa.Sistem;
         if (ana != anaSayfa) { anaSayfa = ana; sistemAc = false; }   // durum degisince secim sifirlanir
         // Saat basi 1 dakika CPU ekraninin yerine hava durumu. Muzik calarken ve karartilmis ekranda devreye girmez.
         if (hava.Taze && (utc < havaElle || an.Minute == 0 && an.Hour != havaKapali && ana == Sayfa.Sistem)) return Sayfa.Hava;
         if (ana == Sayfa.Muzik && !sistemAc && calan.Caliyor && muzik.Kapak != null && muzik.KapakSarki == calan.Ad && (utc - muzik.KapakAn).TotalSeconds < 6 && ayar.Acik("kapak", true)) return Sayfa.Kapak;
         return sistemAc ? Sayfa.Sistem : ana;
+    }
+
+    // Ayna modu: ana sayfa muzik ya da CPU yerine ekranda secilen alandir. Alan yoksa ya da goruntu alinamiyorsa dock modu gibi calisir.
+    readonly Ayna ayna = new Ayna(); bool aynaVar, aynaHata; readonly Stopwatch aynaSaat = Stopwatch.StartNew(); long aynaSira;
+    void AynaAl(int kad)
+    {
+        var aday = Ortak.Aday();                                  // panelde alan cizilirken dock sonucu hemen gosterir
+        var alan = !aday.IsEmpty ? aday : ayar.Metin("mod", "dock").ToLowerInvariant() == "ayna" ? Ayna.Oku(ayar.Metin("ayna_alan", "")) : Rectangle.Empty;
+        if (alan.IsEmpty) { aynaVar = false; return; }
+        if (kad > 0 && aynaVar && !ayna.Donuk) return;            // ekran koruyucuda ekrana bakilmaz
+        if (kad == 2) return;
+        // Buyuk alani kucultmek islemciyi yorar: ne kadar surduyse sonraki kare o kadar seyrek alinir (saniyede yaklasik 5-15 kare)
+        if (aynaVar && aynaSaat.ElapsedMilliseconds < aynaSira) return;
+        long basla = aynaSaat.ElapsedMilliseconds;
+        aynaVar = ayna.Al(alan, ayar.Metin("ayna_stil", "resim").ToLowerInvariant() == "yazi");
+        aynaSira = aynaSaat.ElapsedMilliseconds + Math.Min(300, (aynaSaat.ElapsedMilliseconds - basla) * 4);
+        if (aynaVar == aynaHata) { aynaHata = !aynaVar; Yol.Log("Ayna: " + (aynaVar ? "goruntu geldi" : "goruntu alinamiyor, dock modu")); }
     }
 
     void CizimDongusu()
@@ -1786,6 +1824,8 @@ class Uygulama : ApplicationContext
                     int kad = Koruma.Kademe(ayar, Interlocked.Read(ref kulak.SonOlay));
                     if (Interlocked.Read(ref kulak.SesOlay) > Interlocked.Read(ref korBas)) Interlocked.Exchange(ref korBitis, 0);   // tekerlek cevrilince dock'un ses ekranina yer ac
                     if (kad == 0 && utc.Ticks < Interlocked.Read(ref korBitis)) kad = 1;
+                    AynaAl(kad);
+                    if (kad == 0 && aynaVar && ayna.Donuk && Ortak.Aday().IsEmpty) kad = 1;     // OLED: 10 dakikadir hic degismeyen goruntu yerine gezen saat
                     // Uyari ve toplanti, gezen saatin yerine birkac saniye gecebilir. Siyah ekrani hicbir sey acamaz.
                     var uyari = kad < 2 ? SiradakiUyari(utc) : null;
                     var top = kad < 2 ? takvim.Yakin(utc, 5) : null;
@@ -1797,7 +1837,7 @@ class Uygulama : ApplicationContext
                     var sr = muzik.Son;
                     if (s != sayfa && (s == Sayfa.Hava || sayfa == Sayfa.Hava)) Yol.Log("Hava ekrani: " + (s == Sayfa.Hava ? "acildi" : "kapandi"));
                     if (s != sayfa && (Program.TestOrnek || Muzik.Test != DateTime.MaxValue)) Yol.Log("Sayfa: " + s);
-                    if (s != sayfa) { eski = s == Sayfa.Kapak || sayfa == Sayfa.Kapak ? null : ekran; sayfa = s; bas = utc; gecis = utc; }
+                    if (s != sayfa) { eski = s == Sayfa.Kapak || sayfa == Sayfa.Kapak || s == Sayfa.Ayna || sayfa == Sayfa.Ayna ? null : ekran; sayfa = s; bas = utc; gecis = utc; }
                     if (s == Sayfa.Muzik && sr.Ad + sr.Sanatci != parca) { parca = sr.Ad + sr.Sanatci; bas = utc; }
                     // Piksel yanmasina karsi goruntu her dakika 1 piksel kayar
                     int kay = an.Minute % 3, asagi = an.Minute / 3 % 3;   // 9 konum, dakikada bir
@@ -1806,7 +1846,7 @@ class Uygulama : ApplicationContext
                     // Kararma kademelerinde uygulanmaz: OLED korumasi her zaman once gelir.
                     dockta = kad == 0 && utc.Ticks - Interlocked.Read(ref kulak.SesOlay) < 25000000;
                     if (kad > 0) { eski = null; kay = 0; asagi = 0; }
-                    using (var b = kad > 0 ? cizer.BostaCiz(an, kad == 2, ayar.Acik("hava", true) ? hava : null, KediDurumu(an)) : cizer.Ciz(s, an, (utc - bas).TotalSeconds, new Durum { Hv = hava, Sis = sistem, Sarki = sr, Kulak = kulak, Bil = bildirim, Fps = fps.Deger, Kapak = muzik.Kapak, Uy = uyari, Top = top, Kar = fps.Son, Dalga = dalga.Acik && kad == 0 ? dalga.Seviye : null })) yeni = Cizer.Paketle(b, kay, asagi);
+                    using (var b = kad > 0 ? cizer.BostaCiz(an, kad == 2, ayar.Acik("hava", true) ? hava : null, KediDurumu(an)) : cizer.Ciz(s, an, (utc - bas).TotalSeconds, new Durum { Hv = hava, Sis = sistem, Sarki = sr, Kulak = kulak, Bil = bildirim, Fps = fps.Deger, Kapak = muzik.Kapak, Uy = uyari, Top = top, Kar = fps.Son, Ayna = ayna, Dalga = dalga.Acik && kad == 0 ? dalga.Seviye : null })) yeni = Cizer.Paketle(b, kay, asagi);
                     if (kad != kademe)
                     {
                         int yanan = 0;
@@ -1823,11 +1863,12 @@ class Uygulama : ApplicationContext
                 if (dockta) { gonderim = DateTime.MinValue; Thread.Sleep(50); continue; }   // bitince tam kare yazilir
                 bool tam = (utc - gonderim).TotalSeconds > 2;
                 if (!ayni || tam) dock.Kare(yeni, tam);
+                Ortak.Yaz(yeni, dock.Bagli);
                 if (tam) gonderim = utc;
                 ekran = yeni;
             }
             catch (Exception e) { Yol.Log("cizim: " + e.Message); Thread.Sleep(1000); }
-            Thread.Sleep((int)Math.Max(10, (dalga.Acik ? 60 : 100) - sw.ElapsedMilliseconds));
+            Thread.Sleep((int)Math.Max(10, (dalga.Acik || sayfa == Sayfa.Ayna ? 60 : 100) - sw.ElapsedMilliseconds));
         }
     }
 
@@ -2008,7 +2049,7 @@ static class Kurulum
             if (!sessiz) MessageBox.Show(Dil("Kurulamadı: ", "Installation failed: ") + e.Message, BASLIK, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
-        if (!sessiz) MessageBox.Show(Dil("Hazır. Ekran birkaç saniye içinde dock'ta görünür.\n\nAyarlar: saatin yanındaki simgeye çift tıkla ya da Başlat menüsünde Arctis yaz. Simge görünmüyorsa saatin yanındaki ^ okuna bas.\nKaldırma: simgeye sağ tıkla.\nİndirdiğin dosyayı silebilirsin.", "Done. The screen appears on the base station in a few seconds.\n\nSettings: double-click the icon next to the clock, or type Arctis in the Start menu. If you do not see the icon, click the ^ arrow next to the clock.\nUninstall: right-click the icon.\nYou can delete the file you downloaded."), BASLIK, MessageBoxButtons.OK, MessageBoxIcon.Information);
+        if (!sessiz) MessageBox.Show(Dil("Hazır. Ekran birkaç saniye içinde dock'ta görünür.\n\nAyarlar: saatin yanındaki simgeye tıkla ya da Başlat menüsünde Arctis yaz. Simge görünmüyorsa saatin yanındaki ^ okuna bas.\nKaldırma: simgeye sağ tıkla.\nİndirdiğin dosyayı silebilirsin.", "Done. The screen appears on the base station in a few seconds.\n\nSettings: click the icon next to the clock, or type Arctis in the Start menu. If you do not see the icon, click the ^ arrow next to the clock.\nUninstall: right-click the icon.\nYou can delete the file you downloaded."), BASLIK, MessageBoxButtons.OK, MessageBoxIcon.Information);
         return 0;
     }
 
@@ -2071,6 +2112,9 @@ static class Program
     public static readonly EventWaitHandle HavaIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniHava");
     public static readonly EventWaitHandle AyarIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniAyar");
     public static readonly EventWaitHandle KoruyucuIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniKoruyucu");
+    // Ayar paneli ile uygulama arasinda
+    public static readonly EventWaitHandle PanelIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniPanel"), YukleIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniYukle"),
+        TusBirakIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniTusBirak"), TusKurIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniTusKur");
 
     // Bekci: uygulama nasil kapanirsa kapansin son kare ekranda takili kalmaz. Cokme ise uygulamayi yeniden baslatir,
     // cunku dock'un kendi paneli hic degismiyor ve OLED'i yakabilir. Duzgun kapanis (Cikis, --kapat) kodu 0'dir, o zaman baslatmaz.
@@ -2113,6 +2157,7 @@ static class Program
         }
         if (a.Length > 1 && a[0] == "--onizleme") { Onizle(a[1]); return 0; }
         if (a.Length > 2 && a[0] == "--bekci") { Bekci(int.Parse(a[1]), int.Parse(a[2])); return 0; }
+        if (a.Length > 1 && a[0] == "--ayar") { if (a.Length > 2) Panel.Goruntu = a[2]; Panel.Calistir(int.Parse(a[1])); return 0; }
         if (a.Length > 0 && a[0] == "--hava") { HavaIste.Set(); return 0; }
         if (a.Length > 0 && a[0] == "--koruyucu") { KoruyucuIste.Set(); return 0; }
         if (a.Length > 0 && a[0] == "--kapat") { KapatIste.Set(); return 0; }
@@ -2151,6 +2196,29 @@ static class Program
         return b;
     }
 
+    // Tanitim resmi icin ayna modu ornegi: 0 video, 1 kare harita, 2 yazi seridi
+    static Ayna OrnekAyna(int tur)
+    {
+        var z = tur == 0 ? new System.Drawing.Size(640, 320) : tur == 1 ? new System.Drawing.Size(300, 300) : new System.Drawing.Size(420, 90); var k = Ayna.Sigdir(z);
+        using (var b = new Bitmap(z.Width, z.Height)) using (var kucuk = new Bitmap(k.Width, k.Height))
+        {
+            using (var g = Graphics.FromImage(b)) using (var yol = new Pen(Color.White, 16)) using (var f = new Font("Segoe UI", 64, FontStyle.Bold, GraphicsUnit.Pixel))
+            {
+                g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = TextRenderingHint.AntiAlias;
+                if (tur == 0) using (var o = OrnekKapak()) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(o, new Rectangle(0, 0, 640, 320), new Rectangle(0, 30, 256, 180), GraphicsUnit.Pixel); }
+                else if (tur == 1)
+                {
+                    g.Clear(Color.FromArgb(60, 62, 66)); g.DrawBezier(yol, 60, 310, 60, 160, 230, 200, 230, -10); yol.Width = 7; yol.Color = Color.FromArgb(170, 170, 170);
+                    g.DrawLine(yol, -10, 90, 310, 60); g.DrawLine(yol, 150, 310, 310, 200); g.FillEllipse(Brushes.Black, 113, 153, 50, 50); g.FillEllipse(Brushes.White, 122, 162, 32, 32);
+                }
+                else { g.Clear(Color.FromArgb(18, 18, 20)); g.DrawString("03:18  72%", f, Brushes.White, 4, 0); }
+            }
+            using (var g = Graphics.FromImage(kucuk)) { g.InterpolationMode = InterpolationMode.HighQualityBicubic; g.DrawImage(b, 0, 0, k.Width, k.Height); }
+            var gri = new byte[k.Width * k.Height]; for (int i = 0; i < gri.Length; i++) gri[i] = (byte)(kucuk.GetPixel(i % k.Width, i / k.Width).GetBrightness() * 255);
+            var a = new Ayna(); a.Isle(gri, k, tur == 2, new DateTime(2026, 12, 27)); return a;
+        }
+    }
+
     // Sayfalari dock'a gondermeden buyutulmus PNG olarak kaydeder
     static void Onizle(string cikti)
     {
@@ -2180,13 +2248,14 @@ static class Program
             var kisaAd = new Sarki { Ad = Kurulum.Dil("Şarkı", "Song"), Sanatci = Kurulum.Dil("Sanatçı", "Artist"), Caliyor = true };
             var et = new Etkinlik { Ad = Kurulum.Dil("Haftalık toplantı", "Weekly meeting"), Bas = a2.ToUniversalTime().AddSeconds(272) };
             Func<Sayfa, Uyari, Kulaklik, Bildirim, Bitmap> K = (sy, uy, ku, bi) => c.Ciz(sy, a2, 0, new Durum { Sis = s, Sarki = kisaAd, Kulak = ku, Bil = bi, Kapak = kap, Uy = uy, Top = et, Kar = new Karne { Dakika = 84, Ort = 141, EnAz = 97 } });
-            var ad = Kurulum.Dil("Müzik|Şarkı değişince|Müzik yokken|Oyunda|Oyun bitince|Toplantı yaklaşınca|Kulaklığın pili azalınca|Mikrofon kapanınca|Claude bildirim gönderince|Hava durumu, gündüz|Hava durumu, gece|Ekran koruyucu|Kedi: işlemci yorulunca|Kedi: müzik çalarken|Kedi: gece",
-                "Music|New song|No music|In a game|After a game|Meeting soon|Headset battery low|Microphone muted|Claude notification|Weather, day|Weather, night|Screensaver|Cat: CPU is busy|Cat: music is playing|Cat: at night").Split('|');
+            Func<int, Bitmap> Y = tur => c.Ciz(Sayfa.Ayna, a2, 0, new Durum { Sis = s, Kulak = acik, Bil = b0, Ayna = OrnekAyna(tur) });
+            var ad = Kurulum.Dil("Müzik|Şarkı değişince|Müzik yokken|Oyunda|Oyun bitince|Toplantı yaklaşınca|Kulaklığın pili azalınca|Mikrofon kapanınca|Claude bildirim gönderince|Hava durumu, gündüz|Hava durumu, gece|Ekran koruyucu|Kedi: işlemci yorulunca|Kedi: müzik çalarken|Kedi: gece|Ayna modu: video|Ayna modu: kare alan|Ayna modu: yazı ve rakam",
+                "Music|New song|No music|In a game|After a game|Meeting soon|Headset battery low|Microphone muted|Claude notification|Weather, day|Weather, night|Screensaver|Cat: CPU is busy|Cat: music is playing|Cat: at night|Mirror mode: video|Mirror mode: square area|Mirror mode: text and numbers").Split('|');
             var l = new[] { c.Ciz(Sayfa.Muzik, an, 1, D(kisa, acik, b3)), K(Sayfa.Kapak, null, acik, b0), c.Ciz(Sayfa.Sistem, a2, 0, D(new Sarki(), acik, b0)),
                             c.Ciz(Sayfa.Sistem, a2, 0, D(kisa, acik, b0)), K(Sayfa.Karne, null, acik, b0), K(Sayfa.Toplanti, null, acik, b3),
                             K(Sayfa.Uyari, Uyari.Pil(8), azPil, b0), K(Sayfa.Uyari, Uyari.Mikrofon(true), sessiz, b0), K(Sayfa.Uyari, Uyari.Claude(), acik, new Bildirim { Toplam = 1, Ikon = "claude" }),
                             H(0, 34, false, acik, b3), H(0, 7, true, ancsiz, bp), B(4, 3, 9, true, KediHal.Yuru),
-                            B(23, 0, 34, false, KediHal.Ter), B(33, 73, -5, false, KediHal.Dans), B(47.5, 2, 22, true, KediHal.Uyku) };
+                            B(23, 0, 34, false, KediHal.Ter), B(33, 73, -5, false, KediHal.Dans), B(47.5, 2, 22, true, KediHal.Uyku), Y(0), Y(1), Y(2) };
             const int k = 4, ara = 16, yazi = 44;
             using (var t = new Bitmap(3 * 128 * k + 4 * ara, l.Length / 3 * (64 * k + ara + yazi) + ara))
             {

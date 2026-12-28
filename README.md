@@ -30,6 +30,17 @@ Every one of them can be turned off. The weather key dismisses them early.
 
 ![All screens with their names](images/screens.png)
 
+## Mirror mode
+
+Shows any part of your screen live on the base station: a video, a map, a progress bar, a counter.
+
+1. Click the tray icon and choose **Mirror mode**.
+2. Press **Select an area on screen** and draw the area. The base station shows the result while you draw.
+
+The area keeps its proportions. If it leaves room, the clock and the headset battery appear beside or above it. **Picture** shows shades with dots; **Text and numbers** keeps only the writing and is easier to read. Small areas look sharper. Alerts and the weather key keep working.
+
+The area belongs to a place on the screen, not to a window. Protected video, such as some streaming services, may appear black. The picture is only processed in memory; it is never saved or sent.
+
 ## Burn-in protection
 
 Protection is always on and cannot be turned off:
@@ -37,6 +48,7 @@ Protection is always on and cannot be turned off:
 - After 3 minutes without input, only a slowly drifting clock remains, with a small cat walking on it. It dances to music, sweats when the CPU is busy and sleeps at night. An alert may replace the clock for a few seconds.
 - After 30 minutes the screen goes fully black. It goes black at once when the PC is locked. Alerts never light it up again.
 - The clock and the icons swap sides every half hour.
+- In mirror mode at most about half of the dots are lit, bright spots that stay the same are dimmed after a minute and again after five, and a picture that does not change for 10 minutes gives way to the drifting clock.
 
 ## Installation
 
@@ -65,15 +77,17 @@ If your antivirus names a specific threat, do not run the file and [open an issu
 
 ## Settings
 
-Double-click the tray icon next to the clock, or type Arctis in the Start menu. Windows may hide the icon behind the **^** arrow; drag it out to keep it visible.
+Click the tray icon next to the clock, or type Arctis in the Start menu. Windows may hide the icon behind the **^** arrow; drag it out to keep it visible.
 
-![Settings window](images/settings.png)
+![Settings panel: dock mode, mirror mode and all settings](images/settings.png)
 
-For the weather, search for your city and pick it from the list.
+The panel shows the base station screen live. Changes apply at once; there is no Save button.
+
+For the weather, open **All settings > Weather**, search for your city and pick it from the list.
 
 ### Calendar
 
-Paste your calendar's secret iCal link into the settings and press **Test**. In Google Calendar you find it on the web under **Settings > your calendar > Integrate calendar > Secret address in iCal format**. Outlook and iCloud offer similar links when you publish or share a calendar.
+Paste your calendar's secret iCal link under **All settings > Calendar** and press **Test**. In Google Calendar you find it on the web under **Settings > your calendar > Integrate calendar > Secret address in iCal format**. Outlook and iCloud offer similar links when you publish or share a calendar.
 
 Anyone who has this link can read your calendar, so do not share it. The app stores it only in `ArctisOledDashboard.ini` on your PC and never writes the link or event names to the log. All-day events are ignored.
 

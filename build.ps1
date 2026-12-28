@@ -9,11 +9,11 @@ foreach ($x in $all) {
 & "$fw\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ $x[1] `
   "/out:$PSScriptRoot\$($x[0]).exe" `
   "/resource:$PSScriptRoot\ArctisOledDashboard.ini,ArctisOledDashboard.ini" `
-  "/resource:$PSScriptRoot\icon.ico,icon.ico" "/win32icon:$PSScriptRoot\icon.ico" `
-  /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll `
+  "/resource:$PSScriptRoot\Panel.xaml,Panel.xaml" "/resource:$PSScriptRoot\icon.ico,icon.ico" "/win32icon:$PSScriptRoot\icon.ico" `
+  /r:System.dll /r:System.Drawing.dll /r:System.Windows.Forms.dll "/r:$fw\System.Xaml.dll" "/r:$fw\WPF\PresentationFramework.dll" "/r:$fw\WPF\PresentationCore.dll" "/r:$fw\WPF\WindowsBase.dll" `
   "/r:$fw\System.Runtime.dll" "/r:$fw\System.Runtime.WindowsRuntime.dll" "/r:$fw\System.Runtime.InteropServices.WindowsRuntime.dll" `
   "/r:$md\Windows.Foundation.winmd" "/r:$md\Windows.Media.winmd" "/r:$md\Windows.UI.winmd" "/r:$md\Windows.ApplicationModel.winmd" "/r:$md\Windows.Storage.winmd" `
-  "$PSScriptRoot\Dashboard.cs" "$PSScriptRoot\SettingsWindow.cs" "$PSScriptRoot\Screens.cs" "$PSScriptRoot\Calendar.cs"
+  "$PSScriptRoot\Dashboard.cs" "$PSScriptRoot\Panel.cs" "$PSScriptRoot\Mirror.cs" "$PSScriptRoot\Screens.cs" "$PSScriptRoot\Calendar.cs"
 if ($LASTEXITCODE -ne 0) { throw 'Build failed' }
 "Built: $($x[0]).exe"
 }

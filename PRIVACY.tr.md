@@ -4,7 +4,7 @@
 
 Bu politika **Dock OLED Dashboard** (Microsoft Store) ve **Arctis OLED Dashboard** (GitHub) için geçerlidir. İkisi aynı uygulamadır, Kodpen yapar.
 
-Son güncelleme: 28 Aralık 2026
+Son güncelleme: 29 Aralık 2026
 
 **Kısaca:** Uygulamada hesap, reklam ve takip yoktur, bize hiçbir şey göndermez. Yalnızca hava durumu ve takvim için, onları da sen ayarlarsan internete bağlanır.
 
@@ -16,6 +16,7 @@ Uygulama ekranı çizmek için bu bilgilere ihtiyaç duyar. Hiçbiri başka bir 
 |---|---|
 | Çalan şarkının adı, sanatçısı, süresi ve albüm kapağı | Müzik ekranı |
 | Bilgisayardan çıkan sesin yüksekliği | Ekolayzır. Ses yalnızca ölçülür, kaydedilmez. Mikrofon dinlenmez |
+| Ekranda seçtiğin alan, yalnızca ayna modunda | Dock'ta göstermek. Görüntü yalnızca bellekte işlenir, kaydedilmez. Yalnızca alanın yeri ve boyu saklanır |
 | Bildirim sayısı ve bildirimi gönderen uygulamaların adı | Sayı, uygulama ikonu ve Claude uyarısı. Uygulama bildirim metnini okumaz |
 | İşlemci, bellek ve ekran kartı kullanımı, ekran kartlarının adı | Sistem ekranı |
 | Tam ekrandaki programın adı ve karelerinin zamanı | FPS ve oyun sonu özeti |
@@ -47,10 +48,11 @@ Her şey yalnızca senin bilgisayarında saklanır:
 
 ## Seçimlerin
 
-- **Verilerini görmek ya da değiştirmek:** tepsi simgesine sağ tıkla, **Ayarlar** ya da **Ayar dosyası > Not Defteri'nde aç** seç.
-- **Hava durumu:** ayarlarda **Konum yok** seç.
+- **Verilerini görmek ya da değiştirmek:** tepsi simgesine tıkla ya da sağ tıklayıp **Ayar dosyası > Not Defteri'nde aç** seç.
+- **Ayna modu:** ayarlarda **Dock modu**'nu seç. Uygulama artık ekrana bakmaz.
+- **Hava durumu:** ayarlarda **Konumu sil** seç.
 - **Takvim:** ayarlardaki takvim bağlantısını sil.
-- **Bildirimler:** **Bildirim sayısı** ve **Claude bildirim gönderince uyar** seçeneklerini kapat ya da Windows gizlilik ayarlarından uygulamanın bildirim erişimini kaldır.
+- **Bildirimler:** **Bildirim sayısı** ve **Claude seni bekleyince** seçeneklerini kapat ya da Windows gizlilik ayarlarından uygulamanın bildirim erişimini kaldır.
 - **Albüm kapağı, ekolayzır ve FPS:** ayarlardan kapatınca uygulama bunları okumayı da bırakır.
 - **Çalan şarkı:** kapatınca şarkı ekranda görünmez. Uygulama kedi dans edebilsin diye çalan şarkıya yalnızca bellekte bakmaya devam eder.
 - **Hepsini silmek:** Store sürümünü kaldırınca ayarları ve kaydı da silinir. GitHub sürümlerinde kaldırdıktan sonra uygulamanın klasörünü sil.
