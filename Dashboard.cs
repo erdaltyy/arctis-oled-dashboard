@@ -1642,7 +1642,7 @@ class Uygulama : ApplicationContext
         try
         {
             if (panel != null && !panel.HasExited) { AllowSetForegroundWindow(panel.Id); Program.PanelIste.Set(); return; }
-            Program.PanelIste.Reset();
+            Program.PanelIste.Reset(); Program.PanelKapat.Reset();
             panel = Process.Start(new ProcessStartInfo(Application.ExecutablePath, "--ayar " + Process.GetCurrentProcess().Id) { UseShellExecute = false });
             AllowSetForegroundWindow(panel.Id);
         }
@@ -1665,7 +1665,7 @@ class Uygulama : ApplicationContext
         // Panel acikken simgeye tiklamak onu kapatir (ilk sayfa odagi kaybedince kendisi kapanir); hemen yeniden acilmasin
         bool panelVardi = false;
         tepsi.MouseDown += delegate { panelVardi = panel != null && (!panel.HasExited || (DateTime.Now - panel.ExitTime).TotalMilliseconds < 400); };
-        tepsi.MouseUp += (o, e) => { if (e.Button == MouseButtons.Left || e.Button == MouseButtons.Right) { if (panelVardi) Program.PanelIste.Set(); else AyarAc(); } };
+        tepsi.MouseUp += (o, e) => { if (e.Button == MouseButtons.Left || e.Button == MouseButtons.Right) { if (panelVardi) Program.PanelKapat.Set(); else AyarAc(); } };
         tepsi.Text = Kurulum.Dil("Dock Ekranı", Yol.AD);
         tepsi.Icon = Simge();
         tepsi.Visible = true;
@@ -2230,7 +2230,7 @@ static class Program
     public static readonly EventWaitHandle AyarIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniAyar");
     public static readonly EventWaitHandle KoruyucuIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniKoruyucu");
     // Ayar paneli ile uygulama arasinda
-    public static readonly EventWaitHandle PanelIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniPanel"), YukleIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniYukle"), GecisIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniGecis"),
+    public static readonly EventWaitHandle PanelIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniPanel"), PanelKapat = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniPanelKapat"), YukleIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniYukle"), GecisIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniGecis"),
         TusBirakIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniTusBirak"), TusKurIste = new EventWaitHandle(false, EventResetMode.AutoReset, "DockEkraniTusKur");
 
     // Bekci: uygulama nasil kapanirsa kapansin son kare ekranda takili kalmaz. Cokme ise uygulamayi yeniden baslatir,

@@ -41,6 +41,7 @@ class Panel : Window
         // Uygulama kapaninca panel de kapanir, yoksa guncelleme exe dosyasini degistiremez
         new Thread(delegate() { try { using (var s = Process.GetProcessById(ana)) s.WaitForExit(); } catch (ArgumentException) { } Environment.Exit(0); }) { IsBackground = true }.Start();
         new Thread(delegate() { while (true) { Program.PanelIste.WaitOne(); p.Dispatcher.BeginInvoke((Action)p.OneGel); } }) { IsBackground = true }.Start();
+        new Thread(delegate() { while (true) { Program.PanelKapat.WaitOne(); p.Dispatcher.BeginInvoke((Action)p.SimgeTik); } }) { IsBackground = true }.Start();
         p.Show(); p.OneGel();
         if (Goruntu != null) p.Dispatcher.BeginInvoke((Action)p.GoruntuAl, DispatcherPriority.ApplicationIdle);
         u.Run();
@@ -72,6 +73,8 @@ class Panel : Window
     }
     void Yerles() { if (Goruntu != null) { ShowActivated = false; Left = Top = -20000; return; } var c = SystemParameters.WorkArea; Left = c.Right - Width - 12; Top = c.Bottom - Height - 12; }
     void Kapan() { if (!kapaniyor) Close(); }
+    // Simgeye yeniden tiklandi: ilk sayfa kapanir, ic sayfalar one gelir
+    void SimgeTik() { if (anaSayfa && !seciliyor) Kapan(); else OneGel(); }
     void OneGel() { if (kapaniyor || Goruntu != null) return; Yerles(); Activate(); SetForegroundWindow(new WindowInteropHelper(this).Handle); }
     protected override void OnSourceInitialized(EventArgs e)
     {
