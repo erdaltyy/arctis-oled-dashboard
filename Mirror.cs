@@ -177,9 +177,10 @@ class Ayna
     void Netlestir(double[] v, Size b, double hiz)
     {
         var a = Bulanik(v, b, 1); var c = Bulanik(v, b, 9); var h = new int[64];
-        for (int i = 0; i < v.Length; i++) { v[i] = Math.Max(0, Math.Min(1, v[i] + .5 * (v[i] - c[i]) + .9 * (v[i] - a[i]))); h[(int)(v[i] * 63)]++; }
-        double alt1 = .6, ust1 = 2.6;
-        for (int k = 0; k < 10; k++) { double m = (alt1 + ust1) / 2, t = 0; for (int i = 0; i < 64; i++) t += h[i] * Math.Pow((i + .5) / 64, m); if (t / v.Length > .36) alt1 = m; else ust1 = m; }
+        for (int i = 0; i < v.Length; i++) { v[i] = Math.Max(0, Math.Min(1, v[i] + (Gri ? .4 : .5) * (v[i] - c[i]) + (Gri ? .8 : .9) * (v[i] - a[i]))); h[(int)(v[i] * 63)]++; }
+        // Gri tonda karanlik sahne karanlik kalir; yoksa arka plan griye cikar, derinlik kaybolur
+        double alt1 = Gri ? 1 : .6, ust1 = Gri ? 3.2 : 2.6, hedef = Gri ? .26 : .36;
+        for (int k = 0; k < 10; k++) { double m = (alt1 + ust1) / 2, t = 0; for (int i = 0; i < 64; i++) t += h[i] * Math.Pow((i + .5) / 64, m); if (t / v.Length > hedef) alt1 = m; else ust1 = m; }
         us += ((alt1 + ust1) / 2 - us) * hiz;
         var e = new double[257]; for (int i = 0; i < 257; i++) e[i] = Math.Pow(i / 256.0, us);
         for (int i = 0; i < v.Length; i++) v[i] = e[(int)(v[i] * 256)];
