@@ -1,6 +1,6 @@
 # Builds the Microsoft Store package. Needs the Windows SDK (makeappx). The Store signs the package itself.
 # Name, Publisher and PublisherName must match the values Partner Center shows for the app.
-param($Name = 'Kodpen.DockOledDashboard', $Publisher = 'CN=Kodpen', $PublisherName = 'Kodpen', $DisplayName = 'Dock OLED Dashboard')
+param($Name = 'Kodpen.DockOLEDDashboard', $Publisher = 'CN=2CC6424A-70C8-4150-9C90-4BDE5DB583AF', $PublisherName = 'Kodpen', $DisplayName = 'Dock OLED Dashboard')
 $ErrorActionPreference = 'Stop'
 $out = "$PSScriptRoot\store\out"; $pkg = "$out\package"
 New-Item -ItemType Directory -Force "$pkg\Assets" | Out-Null
