@@ -265,7 +265,7 @@ class Panel : Window
         var p = new System.Windows.Shapes.Path { Data = g, Height = 20 }; p.SetBinding(System.Windows.Shapes.Shape.FillProperty, new System.Windows.Data.Binding("Foreground") { RelativeSource = new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.FindAncestor, typeof(ToggleButton), 1) }); return p;
     }
 
-    static readonly string[] STIL = { "resim", "net", "yazi" };
+    static readonly string[] STIL = { "resim", "net", "gri", "yazi" };
     UIElement AynaKismi()
     {
         var p = new StackPanel(); var alan = Ayna.Oku(M("ayna_alan", ""));
@@ -273,10 +273,11 @@ class Panel : Window
         p.Children.Add(Ad(Dugme(ic, "Ana", AlanSecimi), D("Ekrandan alan seç", "Select an area on screen")));
         var y = Yazi(alan.IsEmpty ? D("Çerçeveyi dock'ta görünecek yere taşı. Seçene kadar dock modu görünür.", "Move the frame over what the dock should show. Until then the dock mode stays.")
             : D("Seçili alan ", "Selected area ") + alan.Width + " × " + alan.Height + D(". Küçük alan daha net görünür.", ". Smaller areas look sharper."), true); y.Margin = new Thickness(2, 8, 2, 14); p.Children.Add(y);
-        p.Children.Add(Secim("stil", new[] { D("Resim", "Picture"), D("Net video", "Clear video"), D("Yazı", "Text") }, Math.Max(0, Array.IndexOf(STIL, M("ayna_stil", "resim").ToLowerInvariant())), n => Degis("ayna_stil", STIL[n], 0)));
+        p.Children.Add(Secim("stil", new[] { D("Resim", "Picture"), D("Net video", "Clear video"), D("Gri ton", "Greys"), D("Yazı", "Text") }, Math.Max(0, Array.IndexOf(STIL, M("ayna_stil", "resim").ToLowerInvariant())), n => { Degis("ayna_stil", STIL[n], 0); AltKisim(); }));
+        bool gri = M("ayna_stil", "resim").ToLowerInvariant() == "gri"; if (gri) { var gy = Yazi(D("Derinlik katar ama hafif titrer. Rahatsız ederse Resim'e dön.", "Adds depth but flickers slightly. Picture does not flicker."), true); gy.Margin = new Thickness(2, 6, 2, 0); p.Children.Add(gy); }
         var h = Secim("hiz", new[] { D("Normal", "Normal"), D("Akıcı", "Smooth") }, M("ayna_hiz", "normal").ToLowerInvariant() == "akici" ? 1 : 0, n => Degis("ayna_hiz", n == 1 ? "akici" : "normal", 0)); h.Margin = new Thickness(0, 8, 0, 0); p.Children.Add(h);
         var ha = Yazi(D("Akıcı: saniyede olabildiğince çok kare gösterir, bu yüzden işlemciyi yorabilir.", "Smooth: shows as many frames per second as it can, so it can use a lot more CPU."), true); ha.Margin = new Thickness(2, 6, 2, 0); p.Children.Add(ha);
-        var z = Yazi(D("Uyarılar ve hava tuşu bu modda da çalışır.", "Alerts and the weather key work in this mode too."), true); z.Margin = new Thickness(2, 8, 2, 0); p.Children.Add(z);
+        var z = Yazi(D("Uyarılar ve hava tuşu bu modda da çalışır.", "Alerts and the weather key work in this mode too."), true); z.Margin = new Thickness(2, 8, 2, 0); if (!gri) p.Children.Add(z);
         return p;
     }
     void AlanSecimi()

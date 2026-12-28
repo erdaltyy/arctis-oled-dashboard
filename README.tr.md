@@ -46,7 +46,7 @@ Ekranının istediğin bir parçası dock'ta canlı görünür: video, harita, i
 
 Çerçeve dock ekranının oranını korur, görüntü ekranı tam doldurur. Kilit düğmesine basarsan istediğin şekli verebilirsin.
 
-Alanın oranı bozulmaz. Yer kalırsa yanında ya da üstünde saat ve kulaklık pili durur. **Resim** tonları noktalarla gösterir; **Net video** karşıtlığı ve kenarları güçlendirir, film ve fotoğraf daha kolay seçilir; **Yazı** yalnızca yazıyı bırakır, daha rahat okunur. **Akıcı** olabildiğince çok kare gösterir, işlemciyi yorabilir. Küçük alan daha net görünür. Uyarılar ve hava tuşu çalışmaya devam eder.
+Alanın oranı bozulmaz. Yer kalırsa yanında ya da üstünde saat ve kulaklık pili durur. **Resim** tonları noktalarla gösterir; **Net video** karşıtlığı ve kenarları güçlendirir, film ve fotoğraf daha kolay seçilir; **Gri ton** gerçek ara tonlarla derinlik katar ama hafif titrer; **Yazı** yalnızca yazıyı bırakır, daha rahat okunur. **Akıcı** olabildiğince çok kare gösterir, işlemciyi yorabilir. Küçük alan daha net görünür. Uyarılar ve hava tuşu çalışmaya devam eder.
 
 Alan bir pencereye değil, ekrandaki yere bağlıdır. Bazı film sitelerindeki korumalı videolar siyah görünebilir. Görüntü yalnızca bellekte işlenir; kaydedilmez, gönderilmez.
 

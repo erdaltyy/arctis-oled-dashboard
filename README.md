@@ -46,7 +46,7 @@ Shows any part of your screen live on the base station: a video, a map, a progre
 
 The frame keeps the shape of the base station screen, so the picture fills it. Click the lock button to choose any shape.
 
-The area keeps its proportions. If it leaves room, the clock and the headset battery appear beside or above it. **Picture** shows shades with dots; **Clear video** boosts contrast and edges so films and photos are easier to make out; **Text** keeps only the writing and is easier to read. **Smooth** shows as many frames per second as it can and can use a lot more CPU. Small areas look sharper. Alerts and the weather key keep working.
+The area keeps its proportions. If it leaves room, the clock and the headset battery appear beside or above it. **Picture** shows shades with dots; **Clear video** boosts contrast and edges so films and photos are easier to make out; **Greys** shows real in-between tones for more depth, with a slight flicker; **Text** keeps only the writing and is easier to read. **Smooth** shows as many frames per second as it can and can use a lot more CPU. Small areas look sharper. Alerts and the weather key keep working.
 
 The area belongs to a place on the screen, not to a window. Protected video, such as some streaming services, may appear black. The picture is only processed in memory; it is never saved or sent.
 

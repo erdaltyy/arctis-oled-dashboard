@@ -55,7 +55,8 @@ class Ayna
     public Size Boy; public bool[] Nokta;                         // cizilecek goruntu
     public bool Donuk { get { return Nokta != null && (son - hareket).TotalMinutes > 10; } }   // 10 dakikadir hic degismeyen goruntu
     public bool Net;                                              // net video: yerel karsitlik, kendi parlakligini ayarlar, hata yayarak noktalar
-    double us = 1; bool netti;
+    public bool Gri; public bool[][] Faz;                         // gri ton: Net gibi islenir, dort hali sirayla gosterilir; Nokta ilk halidir
+    double us = 1; bool netti, griydi;
     byte[] iz; DateTime[] degisti; DateTime son, hareket;
     double alt, ust, esik = 128; bool ters, yaziydi, ilk;
 
@@ -71,7 +72,7 @@ class Ayna
             if (tum.IntersectsWith(alan)) gri = Cek(alan, b);
         }
         finally { if (eski != IntPtr.Zero) SetThreadDpiAwarenessContext(eski); }
-        if (gri == null) { Nokta = null; return false; }
+        if (gri == null) { Nokta = null; Faz = null; return false; }
         Isle(gri, b, yazi, DateTime.UtcNow); return true;
     }
 
@@ -105,10 +106,10 @@ class Ayna
     public void Isle(byte[] g, Size b, bool yazi, DateTime an)
     {
         int n = g.Length;
-        ilk = Nokta == null || Boy != b || yaziydi != yazi || netti != Net;
+        ilk = Nokta == null || Boy != b || yaziydi != yazi || netti != Net || griydi != Gri;
         if (ilk || (an - son).TotalSeconds > 5) { iz = (byte[])g.Clone(); degisti = new DateTime[n]; for (int i = 0; i < n; i++) degisti[i] = an; hareket = an; }
         double hiz = ilk ? 1 : 1 - Math.Pow(.85, Math.Max(0, (an - son).TotalSeconds) / .1);       // isik ayari yavas degisir, goruntu titremez; kare hizindan bagimsiz
-        Boy = b; yaziydi = yazi; netti = Net; son = an;
+        Boy = b; yaziydi = yazi; netti = Net; griydi = Gri; son = an; Faz = null;
         int oynayan = 0; var h = new int[256];
         for (int i = 0; i < n; i++)
         {
@@ -131,8 +132,8 @@ class Ayna
         else
         {
             double l = Math.Min(alt, Math.Max(0, ust - 60)), ar = Math.Max(60, ust - l);
-            for (int i = 0; i < n; i++) v[i] = Math.Pow(Math.Max(0, Math.Min(1, (g[i] - l) / ar)), Net ? 1 : 1.4);
-            if (Net) Netlestir(v, b, hiz);
+            for (int i = 0; i < n; i++) v[i] = Math.Pow(Math.Max(0, Math.Min(1, (g[i] - l) / ar)), Net || Gri ? 1 : 1.4);
+            if (Net || Gri) Netlestir(v, b, hiz);
         }
         double top = 0; var duran = new bool[n];              // 1 dakikadir ayni kalan yerde noktalar daha cok gezer
         for (int i = 0; i < n; i++)
@@ -144,6 +145,17 @@ class Ayna
         double oran = top / n, kis = oran > .45 ? .45 / oran : 1;
         int f = (int)(an.Ticks / 200000000 % 16), fx = f % 4, fy = f / 4;             // noktalar 20 saniyede bir yer degistirir
         if (Net && !yazi) { Nokta = Yay(v, b, kis * .96, duran, (int)(an.Ticks / 200000000 % 1000)); return; }
+        if (Gri && !yazi)
+        {
+            var fz = new bool[4][]; for (int k = 0; k < 4; k++) fz[k] = new bool[n];
+            for (int y = 0; y < b.Height; y++) for (int x = 0; x < b.Width; x++)
+            {
+                // Her noktanin dort halden kacinda yanacagi bulunur; komsular ayri anda yanar ki toplam isik oynamasin
+                int i = y * b.Width + x, sev = (int)(v[i] * kis * .96 * 4 + (BAYER[(y + fy) % 4 * 4 + (x + fx) % 4] + .5) / 16), o = (x & 1) * 2 + (y & 1) * 3 + (x >> 1) + (y >> 1);
+                for (int k = 0; k < 4; k++) { int q = o + k & 3; if ((q == 1 ? 2 : q == 2 ? 1 : q) < sev) fz[k][i] = true; }
+            }
+            Faz = fz; Nokta = fz[0]; return;
+        }
         var s = new bool[n];
         for (int y = 0; y < b.Height; y++) for (int x = 0; x < b.Width; x++)
         {

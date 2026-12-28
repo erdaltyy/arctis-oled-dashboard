@@ -31,8 +31,8 @@ using Windows.UI.Notifications.Management;
 [assembly: AssemblyProduct(Yol.AD)]
 [assembly: AssemblyDescription("https://github.com/erdaltyy/arctis-oled-dashboard")]
 [assembly: AssemblyCopyright("MIT License")]
-[assembly: AssemblyVersion("1.3.0.0")]
-[assembly: AssemblyFileVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyFileVersion("1.4.0.0")]
 [assembly: AssemblyCompany("Kodpen")]
 
 enum Sayfa { Sistem, Logo, Muzik, Hava, Kapak, Uyari, Toplanti, Karne, Ayna }
@@ -1726,7 +1726,7 @@ class Uygulama : ApplicationContext
         if (Kurulum.Magaza)
         {
             // Store guncellerken uygulamayla birlikte bekcisi de kapanir: son kare ekranda donup yanmasin diye dock once birakilir
-            Kisayol.Kapaniyor = () => { dur = true; cizim.Join(1500); Yol.Log("Windows kapatiyor, dock " + (Dock.Birak() ? "birakildi" : "BIRAKILAMADI")); fps.Durdur(); tepsi.Visible = false; Environment.Exit(0); };   // hemen cikmazsa guncelleme yarim dakika bekler
+            Kisayol.Kapaniyor = () => { dur = true; cizim.Join(1500); GriVer(null); Yol.Log("Windows kapatiyor, dock " + (Dock.Birak() ? "birakildi" : "BIRAKILAMADI")); fps.Durdur(); tepsi.Visible = false; Environment.Exit(0); };   // hemen cikmazsa guncelleme yarim dakika bekler
             RegisterApplicationRestart("--oturum", 11);              // guncelleme bitince yeniden acil
             try { var iste = UserNotificationListener.Current.RequestAccessAsync(); } catch (Exception e) { Yol.Log("Bildirim izni: " + e.Message); }
         }
@@ -1942,7 +1942,7 @@ class Uygulama : ApplicationContext
         // Buyuk alani kucultmek islemciyi yorar: ne kadar surduyse sonraki kare o kadar seyrek alinir (saniyede yaklasik 5-15 kare; akicida sinir yok, 60'a kadar)
         if (aynaVar && aynaSaat.ElapsedMilliseconds < aynaSira) return;
         long basla = aynaSaat.ElapsedMilliseconds;
-        string stil = ayar.Metin("ayna_stil", "resim").ToLowerInvariant(); ayna.Net = stil == "net";
+        string stil = ayar.Metin("ayna_stil", "resim").ToLowerInvariant(); ayna.Net = stil == "net"; ayna.Gri = stil == "gri";
         aynaVar = ayna.Al(alan, stil == "yazi");
         aynaSira = aynaSaat.ElapsedMilliseconds + (akici ? 0 : Math.Min(300, (aynaSaat.ElapsedMilliseconds - basla) * 4));
         if (aynaVar == aynaHata) { aynaHata = !aynaVar; Yol.Log("Ayna: " + (aynaVar ? "goruntu geldi" : "goruntu alinamiyor, dock modu")); }
@@ -1951,6 +1951,45 @@ class Uygulama : ApplicationContext
     [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint ms);
     [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint ms);
     bool inceAdim; bool akici { get { return ayar.Metin("ayna_hiz", "normal").ToLowerInvariant() == "akici"; } }
+
+    // ---- Gri ton: dock noktalari yalnizca yanik ya da sonuk olur. Dort hal saniyede 140 kez degisince goz aradaki tonlari gorur.
+    // Dock'un ekrani saniyede yaklasik 108 kez tazelenir; kamerayla olculen hizlar icinde en az 140 titredi.
+    [DllImport("kernel32.dll", EntryPoint = "CreateWaitableTimerExW")] static extern IntPtr ZamanlayiciAc(IntPtr a, IntPtr ad, uint tur, uint izin);
+    [DllImport("kernel32.dll", EntryPoint = "SetWaitableTimer")] static extern bool ZamanlayiciKur(IntPtr h, ref long sure, int d, IntPtr f, IntPtr p, bool u);
+    [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr h, uint ms);
+    readonly object dockKilit = new object(); readonly AutoResetEvent griVar = new AutoResetEvent(false);
+    volatile byte[][] griKare; long griZaman; Thread griIs;
+    // true: gri ton az once kapandi
+    bool GriVer(byte[][] k)
+    {
+        bool bitti = k == null && griKare != null; Interlocked.Exchange(ref griZaman, DateTime.UtcNow.Ticks); griKare = k;
+        if (k == null) { if (bitti) lock (dockKilit) { } return bitti; }
+        if (griIs == null) { griIs = new Thread(GriDongusu) { IsBackground = true, Priority = ThreadPriority.AboveNormal }; griIs.Start(); }
+        griVar.Set(); return false;
+    }
+    void GriDongusu()
+    {
+        IntPtr z = ZamanlayiciAc(IntPtr.Zero, IntPtr.Zero, 2, 0x1F0003);       // eski Windows'ta yok; o zaman Sleep kullanilir
+        var sw = Stopwatch.StartNew(); double sira = 0; int n = 0; long tam = 0;
+        while (!dur)
+        {
+            // Cizim takilirsa ayni goruntu ekranda donup kalmasin diye 2 saniyeden eski kare yollanmaz
+            if (griKare == null || DateTime.UtcNow.Ticks - Interlocked.Read(ref griZaman) > 20000000) { griVar.WaitOne(500); sira = sw.Elapsed.TotalMilliseconds; tam = 0; continue; }
+            try
+            {
+                lock (dockKilit)
+                {
+                    var k = griKare; if (k == null) continue;
+                    bool hepsi = sw.ElapsedMilliseconds - tam > 2000 || tam == 0; if (hepsi) tam = Math.Max(1, sw.ElapsedMilliseconds);
+                    dock.Kare(k[n++ & 3], hepsi);
+                }
+            }
+            catch (Exception e) { Yol.Log("gri: " + e.Message); Thread.Sleep(1000); }
+            sira += 1000.0 / 140; double kalan = sira - sw.Elapsed.TotalMilliseconds; if (kalan < -20) sira = sw.Elapsed.TotalMilliseconds;
+            if (kalan <= 0) continue;
+            long s = -(long)(kalan * 10000); if (z == IntPtr.Zero || !ZamanlayiciKur(z, ref s, 0, IntPtr.Zero, IntPtr.Zero, false)) Thread.Sleep((int)Math.Ceiling(kalan)); else WaitForSingleObject(z, 50);
+        }
+    }
 
     void CizimDongusu()
     {
@@ -1964,7 +2003,7 @@ class Uygulama : ApplicationContext
             try
             {
                 DateTime an = DateTime.Now, utc = DateTime.UtcNow;
-                byte[] yeni;
+                byte[] yeni; byte[][] gri = null;
                 bool dockta;
                 lock (kilit)
                 {
@@ -1994,7 +2033,15 @@ class Uygulama : ApplicationContext
                     // Kararma kademelerinde uygulanmaz: OLED korumasi her zaman once gelir.
                     dockta = kad == 0 && utc.Ticks - Interlocked.Read(ref kulak.SesOlay) < 25000000;
                     if (kad > 0) { eski = null; kay = 0; asagi = 0; }
-                    using (var b = kad > 0 ? cizer.BostaCiz(an, kad == 2, ayar.Acik("hava", true) ? hava : null, KediDurumu(an)) : cizer.Ciz(s, an, (utc - bas).TotalSeconds, new Durum { Hv = hava, Sis = sistem, Sarki = sr, Kulak = kulak, Bil = bildirim, Fps = fps.Deger, Kapak = muzik.KapakSarki == sr.Ad ? muzik.Kapak : null, Uy = uyari, Top = top, Kar = fps.Son, Ayna = ayna, Dalga = dalga.Acik && kad == 0 ? dalga.Seviye : null })) yeni = Cizer.Paketle(b, kay, asagi);
+                    var du = new Durum { Hv = hava, Sis = sistem, Sarki = sr, Kulak = kulak, Bil = bildirim, Fps = fps.Deger, Kapak = muzik.KapakSarki == sr.Ad ? muzik.Kapak : null, Uy = uyari, Top = top, Kar = fps.Son, Ayna = ayna, Dalga = dalga.Acik && kad == 0 ? dalga.Seviye : null };
+                    using (var b = kad > 0 ? cizer.BostaCiz(an, kad == 2, ayar.Acik("hava", true) ? hava : null, KediDurumu(an)) : cizer.Ciz(s, an, (utc - bas).TotalSeconds, du)) yeni = Cizer.Paketle(b, kay, asagi);
+                    // Gri ton: ayni goruntunun dort hali; GriDongusu bunlari hizla sirayla yollar
+                    if (s == Sayfa.Ayna && kad == 0 && !dockta && ayna.Faz != null)
+                    {
+                        gri = new byte[4][]; gri[0] = yeni; var ilk = ayna.Nokta;
+                        for (int i = 1; i < 4; i++) { ayna.Nokta = ayna.Faz[i]; using (var b = cizer.Ciz(s, an, (utc - bas).TotalSeconds, du)) gri[i] = Cizer.Paketle(b, kay, asagi); }
+                        ayna.Nokta = ilk;
+                    }
                     if (kad != kademe)
                     {
                         int yanan = 0;
@@ -2008,14 +2055,15 @@ class Uygulama : ApplicationContext
                 if (eski != null && p < 1) yeni = Cizer.Gecis(eski, yeni, p); else eski = null;
                 bool ayni = true;
                 for (int i = 0; i < yeni.Length && ayni; i++) ayni = yeni[i] == ekran[i];
-                if (dockta) { gonderim = DateTime.MinValue; Thread.Sleep(50); continue; }   // bitince tam kare yazilir
+                if (dockta) { GriVer(null); gonderim = DateTime.MinValue; Thread.Sleep(50); continue; }   // bitince tam kare yazilir
                 bool tam = (utc - gonderim).TotalSeconds > 2;
-                if (!ayni || tam) dock.Kare(yeni, tam);
+                if (GriVer(gri)) tam = true;                         // gri ton yeni bitti
+                if (gri == null && (!ayni || tam)) lock (dockKilit) dock.Kare(yeni, tam);
                 Ortak.Yaz(yeni, dock.Bagli);
                 if (tam) gonderim = utc;
                 ekran = yeni;
             }
-            catch (Exception e) { Yol.Log("cizim: " + e.Message); Thread.Sleep(1000); }
+            catch (Exception e) { GriVer(null); Yol.Log("cizim: " + e.Message); Thread.Sleep(1000); }
             // Akicida Windows'un 15 ms'lik uyku adimi kabadir; ince adim yalnizca o sirada acik
             bool ince = sayfa == Sayfa.Ayna && kademe == 0 && akici;
             if (ince != inceAdim) { inceAdim = ince; if (ince) timeBeginPeriod(1); else timeEndPeriod(1); }
@@ -2027,7 +2075,7 @@ class Uygulama : ApplicationContext
     {
         dur = true;
         kisayol.Birak(); havaKisayol.Birak(); korKisayol.Birak();
-        cizim.Join(4000);
+        cizim.Join(4000); GriVer(null);
         fps.Durdur();
         Dock.Birak();
         tepsi.Visible = false;
