@@ -8,6 +8,8 @@ A small Windows tray app that turns the OLED screen on the SteelSeries **Arctis 
 
 *3D render of the base station with real frames from the app.*
 
+**[Get it free from the Microsoft Store](https://apps.microsoft.com/detail/9NVJCJFHTXZL?hl=en-US)** or [download it here](#installation). In the Store it is called Dock OLED Dashboard.
+
 ## What it shows
 
 - **Always:** clock, short date, ANC state, headset and spare battery, volume
@@ -41,6 +43,8 @@ The CPU and music screens each have four designs. Pick one under **All settings 
 
 Shows any part of your screen live on the base station: a video, a map, a progress bar, a counter.
 
+![One scene in the Picture, Clear video and Greys styles, and a counter in the Text style](images/mirror.png)
+
 1. Click the tray icon and choose **Mirror mode**.
 2. Press **Select an area on screen**. Drag the frame to move it, drag a corner or use the mouse wheel to resize it, then press **Use this area**. The base station shows the result live.
 
@@ -62,6 +66,14 @@ Protection is always on and cannot be turned off:
 ## Installation
 
 You need Windows 11 and an Arctis Nova Pro Wireless base station connected by USB. SteelSeries GG is not required.
+
+### Microsoft Store
+
+Get **[Dock OLED Dashboard](https://apps.microsoft.com/detail/9NVJCJFHTXZL?hl=en-US)**, free. Windows shows no warning and the Store keeps it up to date. New versions reach the Store a few days after they appear here, once Microsoft has reviewed them.
+
+Use either the Store version or the download below, not both at once. Settings do not carry over between them.
+
+### Download from GitHub
 
 1. Download **[ArctisOledDashboard.exe](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest/download/ArctisOledDashboard.exe)**.
 2. Double-click it and choose **Yes**.

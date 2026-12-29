@@ -8,6 +8,8 @@ SteelSeries **Arctis Nova Pro Wireless** dock'unun küçük OLED ekranını kull
 
 *Dock 3D olarak modellenmiştir, ekranlar uygulamanın gerçek görüntüleridir.*
 
+**[Microsoft Store'dan ücretsiz yükle](https://apps.microsoft.com/detail/9NVJCJFHTXZL?hl=tr-TR)** ya da [buradan indir](#kurulum). Store'daki adı Dock OLED Dashboard.
+
 ## Neler gösterir?
 
 - **Her zaman:** saat, kısa tarih, ANC durumu, kulaklık ve yedek batarya, ses seviyesi
@@ -41,6 +43,8 @@ CPU ve müzik ekranlarının dörder tasarımı var. **Tüm ayarlar > Ekranlar**
 
 Ekranının istediğin bir parçası dock'ta canlı görünür: video, harita, ilerleme çubuğu, sayaç.
 
+![Aynı sahne Resim, Net video ve Gri ton görünümünde, bir sayaç da Yazı görünümünde](images/mirror.tr.png)
+
 1. Tepsi simgesine tıkla, **Ayna modu**'nu seç.
 2. **Ekrandan alan seç**'e bas. Çerçeveyi sürükleyip taşı, köşesinden ya da fare tekerleğiyle büyüt, küçült, sonra **Bu alanı kullan**'a bas. Sonuç dock'ta canlı görünür.
 
@@ -62,6 +66,14 @@ Ekran yanmasın diye koruma her zaman açıktır, kapatılamaz:
 ## Kurulum
 
 Gerekenler: Windows 11 ve USB ile bağlı Arctis Nova Pro Wireless dock. SteelSeries GG zorunlu değildir.
+
+### Microsoft Store
+
+**[Dock OLED Dashboard](https://apps.microsoft.com/detail/9NVJCJFHTXZL?hl=tr-TR)** uygulamasını ücretsiz yükle. Windows uyarı göstermez, güncellemeler kendiliğinden gelir. Yeni sürümler Microsoft incelediği için Store'a buradan birkaç gün sonra ulaşır.
+
+Store sürümü ile aşağıdaki dosyadan yalnızca birini kullan, ikisi birlikte çalışmasın. Ayarlar birinden diğerine geçmez.
+
+### GitHub'dan indir
 
 1. **[ArctisOledDashboard.exe](https://github.com/erdaltyy/arctis-oled-dashboard/releases/latest/download/ArctisOledDashboard.exe)** dosyasını indir.
 2. Çift tıkla ve **Evet** de.
